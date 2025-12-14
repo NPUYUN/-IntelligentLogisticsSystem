@@ -11,9 +11,9 @@ $(document).ready(function() {
             }
         },
         error: function(xhr, status, error) {
-            // 如果返回401未授权，跳转到登录页面
+            // 如果返回401未授权，跳转到初始界面
             if (xhr.status === 401) {
-                window.location.href = '/login.html';
+                window.location.href = '/index.html';
             }
         }
     });
@@ -25,14 +25,12 @@ $(document).ready(function() {
             url: '/api/logout',
             type: 'POST',
             success: function(response) {
-                // 退出成功，清除localStorage并跳转到登录页面
                 localStorage.removeItem('userInfo');
-                window.location.href = '/login.html';
+                window.location.href = '/index.html';
             },
             error: function(xhr, status, error) {
-                // 退出失败，仍然清除localStorage并跳转到登录页面
                 localStorage.removeItem('userInfo');
-                window.location.href = '/login.html';
+                window.location.href = '/index.html';
             }
         });
     };
@@ -121,4 +119,87 @@ $(document).ready(function() {
     
     // 调用更新系统名函数
     updateSystemName();
+    
+    // 省市区联动
+    window.initCascadingAddress = function(options) {
+        const provinceSel = $(options.province);
+        const citySel = $(options.city);
+        const districtSel = $(options.district);
+        const cityWrapper = options.cityWrapper ? $(options.cityWrapper) : citySel.parent();
+        
+        if (!provinceSel.length || !citySel.length || !districtSel.length) {
+            return;
+        }
+        
+        // 初始化状态
+        provinceSel.empty().append('<option value=\"\">请选择省</option>');
+        citySel.empty().append('<option value=\"\">请选择市</option>').prop('disabled', true);
+        districtSel.empty().append('<option value=\"\">请选择区/县</option>').prop('disabled', true);
+        
+        $.getJSON('/pcas.json', function(pcas) {
+            // 加载省份
+            Object.keys(pcas).forEach(function(province) {
+                provinceSel.append('<option value=\"' + province + '\">' + province + '</option>');
+            });
+            
+            function isMunicipality(p) {
+                return p === '北京' || p === '天津' || p === '上海' || p === '重庆';
+            }
+            
+            provinceSel.off('change').on('change', function() {
+                const p = $(this).val();
+                citySel.empty().append('<option value=\"\">请选择市</option>').prop('disabled', true);
+                districtSel.empty().append('<option value=\"\">请选择区/县</option>').prop('disabled', true);
+                
+                if (!p) {
+                    cityWrapper.show();
+                    return;
+                }
+                
+                const citiesObj = pcas[p] || {};
+                
+                if (isMunicipality(p)) {
+                    // 直辖市：隐藏市级下拉，直接填充区县
+                    cityWrapper.hide();
+                    const muniCityName = Object.keys(citiesObj)[0] || '';
+                    const districts = citiesObj[muniCityName] || [];
+                    districtSel.empty().append('<option value=\"\">请选择区/县</option>');
+                    districts.forEach(function(d) {
+                        districtSel.append('<option value=\"' + d + '\">' + d + '</option>');
+                    });
+                    districtSel.prop('disabled', false);
+                } else {
+                    // 普通省：显示市级下拉并填充
+                    cityWrapper.show();
+                    citySel.empty().append('<option value=\"\">请选择市</option>');
+                    Object.keys(citiesObj).forEach(function(city) {
+                        citySel.append('<option value=\"' + city + '\">' + city + '</option>');
+                    });
+                    citySel.prop('disabled', false);
+                }
+            });
+            
+            citySel.off('change').on('change', function() {
+                const p = provinceSel.val();
+                const c = $(this).val();
+                districtSel.empty().append('<option value=\"\">请选择区/县</option>').prop('disabled', true);
+                if (!p) {
+                    citySel.prop('disabled', true);
+                    return;
+                }
+                if (isMunicipality(p)) {
+                    // 已在省变更时填充，这里不处理
+                    return;
+                }
+                if (!c) {
+                    return;
+                }
+                const districts = (pcas[p] && pcas[p][c]) ? pcas[p][c] : [];
+                districts.forEach(function(d) {
+                    districtSel.append('<option value=\"' + d + '\">' + d + '</option>');
+                });
+                districtSel.prop('disabled', false);
+            });
+        });
+    };
 });

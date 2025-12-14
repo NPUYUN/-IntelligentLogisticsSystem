@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仓库详情 - XX物流管理平台</title>
+    <!-- 引入Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- 引入Font Awesome图标 -->
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <style>
+        /* 基础样式 */
+        :root {
+            --primary-color: #0d6efd;
+            --secondary-color: #6c757d;
+            --success-color: #198754;
+            --danger-color: #dc3545;
+            --light-color: #f8f9fa;
+            --dark-color: #212529;
+            --background-color: #f5f5f5;
+            --card-background: #ffffff;
+            --text-color: #212529;
+            --border-color: #dee2e6;
+        }
+
+        [data-theme="dark"] {
+            --primary-color: #0d6efd;
+            --secondary-color: #6c757d;
+            --success-color: #198754;
+            --danger-color: #dc3545;
+            --light-color: #212529;
+            --dark-color: #f8f9fa;
+            --background-color: #121212;
+            --card-background: #1e1e1e;
+            --text-color: #f8f9fa;
+            --border-color: #343a40;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+            min-height: 100vh;
+        }
+
+        /* 侧边栏样式 */
+        .sidebar {
+            background-color: var(--card-background);
+            border-right: 1px solid var(--border-color);
+            height: 100vh;
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 250px;
+            padding: 20px 0;
+            transition: all 0.3s ease;
+        }
+
+        .sidebar-header {
+            text-align: center;
+            padding: 0 20px 20px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .sidebar-logo {
+            font-size: 24px;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        .sidebar-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .sidebar-menu {
+            list-style: none;
+            padding: 0;
+            margin: 20px 0;
+        }
+
+        .sidebar-menu li {
+            margin: 0;
+        }
+
+        .sidebar-menu a {
+            display: block;
+            padding: 12px 20px;
+            color: var(--text-color);
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+
+        .sidebar-menu a:hover {
+            background-color: var(--light-color);
+            border-left-color: var(--primary-color);
+        }
+
+        .sidebar-menu a.active {
+            background-color: rgba(13, 110, 253, 0.1);
+            border-left-color: var(--primary-color);
+            color: var(--primary-color);
+        }
+
+        .sidebar-menu i {
+            margin-right: 10px;
+        }
+
+        /* 主内容区域 */
+        .main-content {
+            margin-left: 250px;
+            padding: 20px;
+            transition: all 0.3s ease;
+        }
+
+        /* 顶部导航栏 */
+        .top-nav {
+            background-color: var(--card-background);
+            border-bottom: 1px solid var(--border-color);
+            padding: 15px 20px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .top-nav-left {
+            display: flex;
+            align-items: center;
+        }
+
+        .top-nav-title {
+            font-size: 20px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin: 0;
+        }
+
+        .top-nav-right {
+            display: flex;
+            align-items: center;
+        }
+
+        .user-info {
+            margin-right: 20px;
+            display: flex;
+            align-items: center;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background-color: var(--primary-color);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+        }
+
+        .user-name {
+            font-weight: 500;
+            color: var(--text-color);
+        }
+
+        .theme-toggle {
+            background-color: var(--light-color);
+            border: 1px solid var(--border-color);
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-color);
+            transition: all 0.3s ease;
+            margin-right: 10px;
+        }
+
+        .theme-toggle:hover {
+            background-color: var(--primary-color);
+            color: white;
+        }
+
+        .logout-btn {
+            background-color: var(--danger-color);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 16px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background-color: #bb2d3b;
+        }
+
+        /* 卡片样式 */
+        .card {
+            background-color: var(--card-background);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .card:hover {
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .card-header {
+            background-color: var(--light-color);
+            border-bottom: 1px solid var(--border-color);
+            padding: 15px 20px;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--text-color);
+            margin: 0;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        /* 按钮样式 */
+        .btn-primary {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-primary:hover {
+            background-color: #0b5ed7;
+            border-color: #0a58ca;
+        }
+
+        /* 统计卡片样式 */
+        .stat-card {
+            background-color: var(--card-background);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .stat-card:hover {
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-title {
+            font-size: 14px;
+            color: var(--secondary-color);
+            margin-bottom: 10px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .stat-icon {
+            font-size: 32px;
+            color: var(--primary-color);
+            margin-bottom: 10px;
+        }
+
+        /* 详情信息样式 */
+        .detail-info {
+            margin-bottom: 15px;
+        }
+
+        .detail-label {
+            font-weight: 500;
+            color: var(--secondary-color);
+            margin-bottom: 5px;
+        }
+
+        .detail-value {
+            color: var(--text-color);
+            font-size: 16px;
+        }
+
+        /* 表格样式 */
+        .table {
+            color: var(--text-color);
+        }
+
+        .table th {
+            background-color: var(--light-color);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        .table td {
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .table-hover tbody tr:hover {
+            background-color: var(--light-color);
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+            }
+
+            .main-content {
+                margin-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <div class="sidebar-logo">
+                <i class="fa fa-truck"></i>
+            </div>
+            <h3 class="sidebar-title">物流经理中心</h3>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="index.html"><i class="fa fa-dashboard"></i> 仪表盘</a></li>
+            <li><a href="order-management.html"><i class="fa fa-shopping-cart"></i> 订单管理</a></li>
+            <li><a href="delivery-management.html"><i class="fa fa-motorcycle"></i> 配送管理</a></li>
+            <li><a href="warehouse-management.html" class="active"><i class="fa fa-building"></i> 仓库管理</a></li>
+            <li><a href="report.html"><i class="fa fa-bar-chart"></i> 报表分析</a></li>
+            <li><a href="profile.html"><i class="fa fa-user"></i> 个人资料</a></li>
+        </ul>
+    </div>
+
+    <!-- 主内容区域 -->
+    <div class="main-content">
+        <!-- 顶部导航栏 -->
+        <div class="top-nav">
+            <div class="top-nav-left">
+                <h2 class="top-nav-title">仓库详情</h2>
+            </div>
+            <div class="top-nav-right">
+                <div class="theme-toggle" id="themeToggle">
+                    <i class="fa fa-moon-o" id="themeIcon"></i>
+                </div>
+                <button class="logout-btn" id="logoutBtn">
+                    <i class="fa fa-sign-out"></i> 退出登录
+                </button>
+            </div>
+        </div>
+
+        <!-- 返回按钮 -->
+        <div class="mb-4">
+            <a href="warehouse-management.html" class="btn btn-secondary">
+                <i class="fa fa-arrow-left"></i> 返回仓库管理
+            </a>
+        </div>
+
+        <!-- 仓库基本信息 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">基本信息</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="detail-info">
+                            <div class="detail-label">仓库ID</div>
+                            <div class="detail-value" id="warehouseId"></div>
+                        </div>
+                        <div class="detail-info">
+                            <div class="detail-label">仓库名称</div>
+                            <div class="detail-value" id="warehouseName"></div>
+                        </div>
+                        <div class="detail-info">
+                            <div class="detail-label">地址</div>
+                            <div class="detail-value" id="address"></div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="detail-info">
+                            <div class="detail-label">创建时间</div>
+                            <div class="detail-value" id="createTime"></div>
+                        </div>
+                        <div class="detail-info">
+                            <div class="detail-label">仓库管理员</div>
+                            <div class="detail-value" id="warehouseAdmin"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 库存统计 -->
+        <div class="row">
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa fa-cubes"></i></div>
+                    <div class="stat-title">库存总量</div>
+                    <div class="stat-value" id="totalInventory">0</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa fa-box"></i></div>
+                    <div class="stat-title">商品种类</div>
+                    <div class="stat-value" id="productTypes">0</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa fa-exclamation-triangle"></i></div>
+                    <div class="stat-title">库存预警</div>
+                    <div class="stat-value" id="inventoryAlerts">0</div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fa fa-shopping-cart"></i></div>
+                    <div class="stat-title">待出库商品</div>
+                    <div class="stat-value" id="pendingOutbound">0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 库存明细 -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title">库存明细</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover">
+                        <thead>
+                            <tr>
+                                <th>商品ID</th>
+                                <th>商品名称</th>
+                                <th>当前库存</th>
+                                <th>预警阈值</th>
+                                <th>单位</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryDetail">
+                            <!-- 库存明细数据将通过AJAX加载 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引入jQuery -->
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.4/dist/jquery.min.js"></script>
+    <!-- 引入Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- 引入通用JS -->
+    <script src="../common.js"></script>
+    <script>
+        $(document).ready(function() {
+            // 退出登录
+            $('#logoutBtn').click(function() {
+                logout();
+            });
+            
+            // 获取URL参数中的仓库ID
+            function getUrlParam(name) {
+                const reg = new RegExp('(^|&)' + name + '=([^&]*)(&|$)');
+                const r = window.location.search.substr(1).match(reg);
+                if (r != null) return decodeURIComponent(r[2]);
+                return null;
+            }
+            
+            const warehouseId = getUrlParam('id');
+            
+            if (!warehouseId) {
+                alert('仓库ID不能为空');
+                window.location.href = 'warehouse-management.html';
+                return;
+            }
+            
+            // 加载仓库详情
+            function loadWarehouseDetail() {
+                $.ajax({
+                    url: `/api/manager/warehouses/${warehouseId}`,
+                    type: 'GET',
+                    success: function(response) {
+                        if (response.code === 0) {
+                            const warehouse = response.data;
+                            
+                            // 填充基本信息
+                            $('#warehouseId').text(warehouse.warehouseId);
+                            $('#warehouseName').text(warehouse.warehouseName);
+                            $('#address').text(warehouse.address);
+                            $('#createTime').text(warehouse.createTime || '未知');
+                            $('#warehouseAdmin').text(warehouse.warehouseAdmin || '未分配');
+                            
+                            // 填充库存统计
+                            $('#totalInventory').text(warehouse.totalInventory || 0);
+                            $('#productTypes').text(warehouse.productTypes || 0);
+                            $('#inventoryAlerts').text(warehouse.inventoryAlerts || 0);
+                            $('#pendingOutbound').text(warehouse.pendingOutbound || 0);
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('加载仓库详情失败:', error);
+                        alert('加载仓库详情失败，请重试');
+                    }
+                });
+            }
+            
+            // 加载库存明细
+            function loadInventoryDetail() {
+                $.ajax({
+                    url: `/api/manager/warehouses/${warehouseId}/inventory`,
+                    type: 'GET',
+                    success: function(response) {
+                        if (response.code === 0) {
+                            const inventoryList = response.data;
+                            const tbody = $('#inventoryDetail');
+                            tbody.empty();
+                            
+                            inventoryList.forEach(item => {
+                                // 库存状态
+                                let statusText = '';
+                                let statusClass = '';
+                                if (item.currentStock <= item.alertThreshold) {
+                                    statusText = '库存不足';
+                                    statusClass = 'badge bg-danger';
+                                } else {
+                                    statusText = '库存正常';
+                                    statusClass = 'badge bg-success';
+                                }
+                                
+                                const row = `
+                                    <tr>
+                                        <td>${item.productId}</td>
+                                        <td>${item.productName}</td>
+                                        <td>${item.currentStock}</td>
+                                        <td>${item.alertThreshold}</td>
+                                        <td>${item.unit || '件'}</td>
+                                        <td><span class="${statusClass}">${statusText}</span></td>
+                                    </tr>
+                                `;
+                                tbody.append(row);
+                            });
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('加载库存明细失败:', error);
+                        alert('加载库存明细失败，请重试');
+                    }
+                });
+            }
+            
+            // 初始化页面数据
+            loadWarehouseDetail();
+            loadInventoryDetail();
+        });
+    </script>
+</body>
+</html>

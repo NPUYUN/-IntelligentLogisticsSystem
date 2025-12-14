@@ -291,7 +291,7 @@
             <li><a href="index.html"><i class="fa fa-dashboard"></i> 仪表盘</a></li>
             <li><a href="order-management.html"><i class="fa fa-shopping-cart"></i> 订单管理</a></li>
             <li><a href="delivery-management.html"><i class="fa fa-motorcycle"></i> 配送管理</a></li>
-            <li><a href="warehouse-management.html"><i class="fa fa-warehouse"></i> 仓库管理</a></li>
+            <li><a href="warehouse-management.html"><i class="fa fa-building"></i> 仓库管理</a></li>
             <li><a href="report.html"><i class="fa fa-bar-chart"></i> 报表分析</a></li>
             <li><a href="profile.html" class="active"><i class="fa fa-user"></i> 个人资料</a></li>
         </ul>
@@ -315,61 +315,65 @@
         </div>
 
         <!-- 个人资料卡片 -->
-        <div class="row">
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="card-title">基本信息</h5>
-                    </div>
-                    <div class="card-body">
-                        <form id="profileForm">
-                            <div class="mb-3">
-                                <label for="username" class="form-label">用户名</label>
-                                <input type="text" class="form-control" id="username" readonly>
-                            </div>
-                            <div class="mb-3">
-                                <label for="role" class="form-label">角色</label>
-                                <input type="text" class="form-control" id="role" readonly>
-                            </div>
-                            <div class="mb-3">
-                                <label for="email" class="form-label">邮箱</label>
-                                <input type="email" class="form-control" id="email" required>
-                            </div>
-                            <div class="mb-3">
-                                <label for="phone" class="form-label">手机号</label>
-                                <input type="tel" class="form-control" id="phone" required>
-                            </div>
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fa fa-save"></i> 保存修改
-                            </button>
-                        </form>
-                    </div>
+        <div class="card">
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">用户名</label>
+                    <p id="username" class="mb-0"></p>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">角色</label>
+                    <p id="role" class="mb-0"></p>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">手机号</label>
+                    <p id="phone" class="mb-0"></p>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">邮箱</label>
+                    <p id="email" class="mb-0"></p>
+                </div>
+                <div class="d-flex justify-content-end">
+                    <button type="button" class="btn btn-primary" id="editProfileBtn">修改</button>
                 </div>
             </div>
-            <div class="col-md-6">
-                <div class="card">
-                    <div class="card-header">
-                        <h5 class="card-title">修改密码</h5>
+        </div>
+        
+        <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="editProfileModalLabel">修改个人资料</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
-                    <div class="card-body">
-                        <form id="changePasswordForm">
+                    <div class="modal-body">
+                        <form id="editProfileForm">
                             <div class="mb-3">
-                                <label for="oldPassword" class="form-label">原密码</label>
-                                <input type="password" class="form-control" id="oldPassword" required>
+                                <label for="modalPhone" class="form-label">手机号</label>
+                                <input type="tel" class="form-control" id="modalPhone">
                             </div>
                             <div class="mb-3">
-                                <label for="newPassword" class="form-label">新密码</label>
-                                <input type="password" class="form-control" id="newPassword" required minlength="8">
-                                <div class="form-text">密码长度不能少于8个字符</div>
+                                <label for="modalEmail" class="form-label">邮箱</label>
+                                <input type="email" class="form-control" id="modalEmail">
                             </div>
                             <div class="mb-3">
-                                <label for="confirmPassword" class="form-label">确认新密码</label>
-                                <input type="password" class="form-control" id="confirmPassword" required minlength="8">
+                                <label for="modalOldPassword" class="form-label">原密码</label>
+                                <input type="password" class="form-control" id="modalOldPassword">
                             </div>
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fa fa-key"></i> 修改密码
-                            </button>
+                            <div class="mb-3">
+                                <label for="modalNewPassword" class="form-label">新密码</label>
+                                <input type="password" class="form-control" id="modalNewPassword">
+                            </div>
+                            <div class="mb-3">
+                                <label for="modalConfirmPassword" class="form-label">确认新密码</label>
+                                <input type="password" class="form-control" id="modalConfirmPassword">
+                                <div id="confirmError" class="text-danger d-none">确认新密码与新密码不一致</div>
+                            </div>
                         </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="modalCancelBtn">取消</button>
+                        <button type="button" class="btn btn-primary" id="modalConfirmBtn">确认</button>
                     </div>
                 </div>
             </div>
@@ -380,6 +384,7 @@
     <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.4/dist/jquery.min.js"></script>
     <!-- 引入Bootstrap JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../common.js"></script>
     <script>
         $(document).ready(function() {
             // 从localStorage获取用户信息
@@ -400,11 +405,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });
@@ -417,10 +422,10 @@
                     success: function(response) {
                         if (response.code === 0) {
                             const profile = response.data;
-                            $('#username').val(profile.username);
-                            $('#role').val(profile.role);
-                            $('#email').val(profile.email);
-                            $('#phone').val(profile.phone);
+                            $('#username').text(profile.username);
+                            $('#role').text(profile.role);
+                            $('#email').text(profile.email || '');
+                            $('#phone').text(profile.phone || '');
                         }
                     },
                     error: function(xhr, status, error) {
@@ -429,66 +434,78 @@
                 });
             }
             
-            // 保存个人资料
-            $('#profileForm').submit(function(e) {
-                e.preventDefault();
+            let editModal;
+            $('#editProfileBtn').click(function() {
+                $('#modalPhone').val($('#phone').text());
+                $('#modalEmail').val($('#email').text());
+                $('#modalOldPassword').val('');
+                $('#modalNewPassword').val('');
+                $('#modalConfirmPassword').val('');
+                $('#confirmError').addClass('d-none');
+                editModal = new bootstrap.Modal($('#editProfileModal'));
+                editModal.show();
+            });
+            
+            function validateConfirm() {
+                const np = $('#modalNewPassword').val();
+                const cp = $('#modalConfirmPassword').val();
+                if (np && cp && np !== cp) {
+                    $('#confirmError').removeClass('d-none');
+                    return false;
+                }
+                $('#confirmError').addClass('d-none');
+                return true;
+            }
+            $('#modalNewPassword, #modalConfirmPassword').on('input', validateConfirm);
+            
+            $('#modalConfirmBtn').click(function() {
+                const phone = $('#modalPhone').val();
+                const email = $('#modalEmail').val();
+                const oldPassword = $('#modalOldPassword').val();
+                const newPassword = $('#modalNewPassword').val();
+                const confirmPassword = $('#modalConfirmPassword').val();
                 
-                const profileData = {
-                    email: $('#email').val(),
-                    phone: $('#phone').val()
-                };
+                if (!validateConfirm()) {
+                    return;
+                }
+                if (newPassword && oldPassword && newPassword === oldPassword) {
+                    alert('新密码与原密码相同');
+                    return;
+                }
                 
                 $.ajax({
                     url: '/api/user/profile',
                     type: 'PUT',
                     contentType: 'application/json',
-                    data: JSON.stringify(profileData),
-                    success: function(response) {
-                        if (response.code === 0) {
+                    data: JSON.stringify({ phone, email }),
+                    success: function(resp1) {
+                        if (newPassword) {
+                            $.ajax({
+                                url: '/api/user/change-password',
+                                type: 'PUT',
+                                contentType: 'application/json',
+                                data: JSON.stringify({ oldPassword, newPassword }),
+                                success: function(resp2) {
+                                    if (resp2.code === 0) {
+                                        loadProfile();
+                                        editModal.hide();
+                                        alert('个人资料更新成功，密码修改成功');
+                                    } else {
+                                        alert(resp2.message || '密码修改失败');
+                                    }
+                                },
+                                error: function() {
+                                    alert('密码修改失败，请重试');
+                                }
+                            });
+                        } else {
+                            loadProfile();
+                            editModal.hide();
                             alert('个人资料更新成功');
-                        } else {
-                            alert('个人资料更新失败：' + response.message);
                         }
                     },
-                    error: function(xhr, status, error) {
-                        alert('个人资料更新失败：' + error);
-                    }
-                });
-            });
-            
-            // 修改密码
-            $('#changePasswordForm').submit(function(e) {
-                e.preventDefault();
-                
-                const oldPassword = $('#oldPassword').val();
-                const newPassword = $('#newPassword').val();
-                const confirmPassword = $('#confirmPassword').val();
-                
-                if (newPassword !== confirmPassword) {
-                    alert('两次输入的密码不一致');
-                    return;
-                }
-                
-                const passwordData = {
-                    oldPassword: oldPassword,
-                    newPassword: newPassword
-                };
-                
-                $.ajax({
-                    url: '/api/user/change-password',
-                    type: 'PUT',
-                    contentType: 'application/json',
-                    data: JSON.stringify(passwordData),
-                    success: function(response) {
-                        if (response.code === 0) {
-                            alert('密码修改成功');
-                            $('#changePasswordForm')[0].reset();
-                        } else {
-                            alert('密码修改失败：' + response.message);
-                        }
-                    },
-                    error: function(xhr, status, error) {
-                        alert('密码修改失败：' + error);
+                    error: function() {
+                        alert('个人资料更新失败，请重试');
                     }
                 });
             });

@@ -337,13 +337,34 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label for="currentLocation" class="form-label">或手动输入</label>
-                            <div class="input-group">
-                                <input type="text" class="form-control" id="currentLocation" placeholder="请输入当前位置">
-                                <button class="btn btn-primary" type="button" id="searchCurrentLocationBtn">
-                                    <i class="fa fa-search"></i> 搜索
-                                </button>
+                            <label class="form-label">手动输入当前地址</label>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <select class="form-select" id="curProvince">
+                                        <option value="">请选择省</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4" id="curCityWrapper">
+                                    <select class="form-select" id="curCity">
+                                        <option value="">请选择市</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <select class="form-select" id="curDistrict">
+                                        <option value="">请选择区/县</option>
+                                    </select>
+                                </div>
                             </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="curDetail" class="form-label">详细地址</label>
+                            <input type="text" class="form-control" id="curDetail" placeholder="请输入详细地址">
+                        </div>
+                        <input type="hidden" id="currentLocation">
+                        <div class="mb-3">
+                            <button class="btn btn-primary w-100" type="button" id="searchCurrentLocationBtn">
+                                <i class="fa fa-search"></i> 搜索当前地址
+                            </button>
                         </div>
                         <div id="locationError" class="text-danger mb-3" style="display: none;"></div>
                     </div>
@@ -355,9 +376,30 @@
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
-                            <label for="destination" class="form-label">目标地址</label>
-                            <input type="text" class="form-control" id="destination" placeholder="请输入目标地址">
+                            <label class="form-label">目标地址</label>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <select class="form-select" id="destProvince" required>
+                                        <option value="">请选择省</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4" id="destCityWrapper">
+                                    <select class="form-select" id="destCity" required>
+                                        <option value="">请选择市</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <select class="form-select" id="destDistrict" required>
+                                        <option value="">请选择区/县</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
+                        <div class="mb-3">
+                            <label for="destDetail" class="form-label">详细地址</label>
+                            <input type="text" class="form-control" id="destDetail" placeholder="请输入详细地址">
+                        </div>
+                        <input type="hidden" id="destination">
                         <div class="mb-3">
                             <button class="btn btn-primary w-100" id="searchDestinationBtn">
                                 <i class="fa fa-search"></i> 搜索地址
@@ -434,11 +476,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });
@@ -596,66 +638,81 @@
             
             // 获取当前位置
             function getCurrentLocation() {
-                if (navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(function(position) {
-                        const lng = position.coords.longitude;
-                        const lat = position.coords.latitude;
-                        currentLocation = [lng, lat];
-                        
-                        // 更新地图中心
-                        map.setCenter(currentLocation);
-                        
-                        // 添加标记
-                        const marker = new AMap.Marker({
-                            position: currentLocation,
-                            title: '当前位置',
-                            map: map
+                function setPosition(lng, lat) {
+                    currentLocation = [lng, lat];
+                    map.setCenter(currentLocation);
+                    new AMap.Marker({ position: currentLocation, title: '当前位置', map: map });
+                    AMap.plugin('AMap.Geocoder', function() {
+                        const geocoder = new AMap.Geocoder({ radius: 1000, extensions: "all" });
+                        geocoder.getAddress(currentLocation, function(status, result) {
+                            if (status === 'complete' && result.regeocode) {
+                                $('#currentLocation').val(result.regeocode.formattedAddress);
+                                $('#locationError').hide();
+                            }
                         });
-                        
-                        // 逆地理编码获取地址
-                        AMap.plugin('AMap.Geocoder', function() {
-                            const geocoder = new AMap.Geocoder({
-                                radius: 1000,
-                                extensions: "all"
-                            });
-                            
-                            geocoder.getAddress(currentLocation, function(status, result) {
-                                if (status === 'complete' && result.regeocode) {
-                                    $('#currentLocation').val(result.regeocode.formattedAddress);
-                                    $('#locationError').hide();
-                                }
-                            });
-                        });
-                    }, function(error) {
-                        let errorMsg = '';
-                        switch(error.code) {
-                            case error.PERMISSION_DENIED:
-                                errorMsg = '用户拒绝获取位置信息';
-                                break;
-                            case error.POSITION_UNAVAILABLE:
-                                errorMsg = '位置信息不可用';
-                                break;
-                            case error.TIMEOUT:
-                                errorMsg = '获取位置信息超时';
-                                break;
-                            case error.UNKNOWN_ERROR:
-                                errorMsg = '获取位置信息失败';
-                                break;
-                        }
-                        $('#locationError').text(errorMsg).show();
-                    }, {
-                        enableHighAccuracy: true,
-                        timeout: 5000,
-                        maximumAge: 0
                     });
+                }
+                function fallbackIpCity() {
+                    AMap.plugin('AMap.CitySearch', function() {
+                        const citySearch = new AMap.CitySearch();
+                        citySearch.getLocalCity(function(status, result) {
+                            if (status === 'complete' && result.city) {
+                                $('#currentLocation').val(result.city);
+                                map.setCity(result.city);
+                                $('#locationError').text('定位失败，已定位到所在城市').show();
+                            } else {
+                                $('#locationError').text('定位失败，请手动输入地址').show();
+                            }
+                        });
+                    });
+                }
+                if (AMap && AMap.Geolocation) {
+                    const geolocation = new AMap.Geolocation({
+                        enableHighAccuracy: true,
+                        timeout: 15000,
+                        maximumAge: 10000,
+                        convert: true
+                    });
+                    geolocation.getCurrentPosition(function(status, result) {
+                        if (status === 'complete' && result && result.position) {
+                            setPosition(result.position.lng, result.position.lat);
+                        } else {
+                            if (navigator.geolocation) {
+                                navigator.geolocation.getCurrentPosition(function(position) {
+                                    setPosition(position.coords.longitude, position.coords.latitude);
+                                }, function() {
+                                    fallbackIpCity();
+                                }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+                            } else {
+                                fallbackIpCity();
+                            }
+                        }
+                    });
+                } else if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(function(position) {
+                        setPosition(position.coords.longitude, position.coords.latitude);
+                    }, function() {
+                        fallbackIpCity();
+                    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
                 } else {
-                    $('#locationError').text('您的浏览器不支持地理定位').show();
+                    fallbackIpCity();
                 }
             }
             
             // 手动输入位置搜索
             function searchCurrentLocation() {
-                const address = $('#currentLocation').val();
+                let address = ($('#currentLocation').val() || '').trim();
+                if (!address) {
+                    const p = $('#curProvince').val();
+                    const isMuni = (p === '北京' || p === '天津' || p === '上海' || p === '重庆');
+                    const c = isMuni ? '' : $('#curCity').val();
+                    const d = $('#curDistrict').val();
+                    const detail = $('#curDetail').val();
+                    if (p && d) {
+                        address = isMuni ? (p + d + (detail || '')) : (p + c + d + (detail || ''));
+                        $('#currentLocation').val(address);
+                    }
+                }
                 if (address) {
                     AMap.plugin('AMap.Geocoder', function() {
                         const geocoder = new AMap.Geocoder({
@@ -686,7 +743,7 @@
                         });
                     });
                 } else {
-                    $('#locationError').text('请输入当前位置').show();
+                    $('#locationError').text('请输入完整的省市区与详细地址').show();
                 }
             }
             
@@ -1195,8 +1252,20 @@
             $('#searchCurrentLocationBtn').click(searchCurrentLocation);
             
             $('#searchDestinationBtn').click(function() {
-                const destination = $('#destination').val();
+                let destination = ($('#destination').val() || '').trim();
+                if (!destination) {
+                    const p = $('#destProvince').val();
+                    const isMuni = (p === '北京' || p === '天津' || p === '上海' || p === '重庆');
+                    const c = isMuni ? '' : $('#destCity').val();
+                    const d = $('#destDistrict').val();
+                    const detail = $('#destDetail').val();
+                    if (p && d) {
+                        destination = isMuni ? (p + d + (detail || '')) : (p + c + d + (detail || ''));
+                        $('#destination').val(destination);
+                    }
+                }
                 if (destination) {
+                    $('#destinationError').hide();
                     searchAddress(destination);
                 } else {
                     $('#destinationError').text('请输入目标地址').show();
@@ -1208,6 +1277,36 @@
             // 初始化
             initMap();
             loadTasks();
+            // 初始化省市区联动（当前位置）
+            initCascadingAddress({
+                province: '#curProvince',
+                city: '#curCity',
+                district: '#curDistrict',
+                cityWrapper: '#curCityWrapper'
+            });
+            // 初始化省市区联动（目标地址）
+            initCascadingAddress({
+                province: '#destProvince',
+                city: '#destCity',
+                district: '#destDistrict',
+                cityWrapper: '#destCityWrapper'
+            });
+            
+            // 任务选择驱动目标地址默认值
+            $('#taskSelect').change(function() {
+                const selectedOption = $(this).find('option:selected');
+                const address = selectedOption.data('address') || '';
+                if (address) {
+                    $('#destination').val(address);
+                    $('#destDetail').val(address);
+                    $('#destProvince, #destCity, #destDistrict, #destDetail').prop('disabled', true);
+                    $('#destinationError').hide();
+                } else {
+                    $('#destination').val('');
+                    $('#destDetail').val('');
+                    $('#destProvince, #destCity, #destDistrict, #destDetail').prop('disabled', false);
+                }
+            });
         });
     </script>
 </body>

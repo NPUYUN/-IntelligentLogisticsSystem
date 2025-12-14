@@ -6,6 +6,7 @@ import com.software.logistic.entity.User;
 import com.software.logistic.exception.BusinessException;
 import com.software.logistic.repository.UserRepository;
 import com.software.logistic.service.AuthService;
+import com.software.logistic.service.ActiveSessionService;
 import com.software.logistic.utils.JwtUtil;
 import com.software.logistic.utils.PasswordUtil;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +24,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Autowired
     private JwtUtil jwtUtil;
+    
+    @Autowired
+    private ActiveSessionService activeSessionService;
 
     @Override
     public Map<String, Object> login(LoginRequest loginRequest) {
@@ -74,6 +78,9 @@ public class AuthServiceImpl implements AuthService {
 
         // 生成JWT token
         String token = jwtUtil.generateToken(user.getId(), user.getUsername(), user.getRole());
+        
+        // 设置为该用户的唯一有效会话token（如果之前有token则自动失效）
+        activeSessionService.setActiveToken(user.getId(), token);
 
         // 更新用户最后登录时间
         user.setLastLoginTime(new java.util.Date());
@@ -156,7 +163,9 @@ public class AuthServiceImpl implements AuthService {
         user.setEmail(email != null && !email.isEmpty() ? email : null);
         user.setPhone(phone != null && !phone.isEmpty() ? phone : null);
         user.setStatus(1);
-
+        Long maxId = userRepository.findMaxId();
+        long nextId = ((maxId != null) ? maxId : 0L) + 1L;
+        user.setId(nextId);
         return userRepository.save(user);
     }
 

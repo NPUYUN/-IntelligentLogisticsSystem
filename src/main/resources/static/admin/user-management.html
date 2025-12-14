@@ -301,6 +301,57 @@
         </ul>
     </div>
 
+    <!-- 编辑用户模态框 -->
+    <div class="modal fade" id="editUserModal" tabindex="-1" aria-labelledby="editUserModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="editUserModalLabel">编辑用户</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editUserForm">
+                        <input type="hidden" id="editUserId">
+                        <div class="mb-3">
+                            <label for="editUsername" class="form-label">用户名</label>
+                            <input type="text" class="form-control" id="editUsername" name="username" required>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editEmail" class="form-label">邮箱</label>
+                            <input type="email" class="form-control" id="editEmail" name="email">
+                        </div>
+                        <div class="mb-3">
+                            <label for="editPhone" class="form-label">手机号</label>
+                            <input type="text" class="form-control" id="editPhone" name="phone">
+                        </div>
+                        <div class="mb-3">
+                            <label for="editRole" class="form-label">角色</label>
+                            <select class="form-select" id="editRole" name="role" required>
+                                <option value="customer">客户</option>
+                                <option value="manager">物流经理</option>
+                                <option value="warehouse">仓库管理员</option>
+                                <option value="delivery">配送员</option>
+                                <option value="finance">财务人员</option>
+                                <option value="admin">系统管理员</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="editStatus" class="form-label">状态</label>
+                            <select class="form-select" id="editStatus" name="status" required>
+                                <option value="1">活跃</option>
+                                <option value="0">禁用</option>
+                            </select>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" id="confirmEditBtn">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 主内容区域 -->
     <div class="main-content">
         <!-- 顶部导航栏 -->
@@ -467,11 +518,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });
@@ -562,7 +613,7 @@
                                             <td><span class="badge bg-${statusClass}">${statusText}</span></td>
                                             <td>${createTime}</td>
                                             <td>
-                                                <button class="btn btn-sm btn-primary edit-user-btn" data-user-id="${user.userId}">
+                                                <button class="btn btn-sm btn-primary edit-user-btn" data-user-id="${user.userId}" data-username="${user.username}" data-email="${user.email || ''}" data-phone="${user.phone || ''}" data-role="${user.role}" data-status="${user.status}">
                                                     <i class="fa fa-edit"></i> 编辑
                                                 </button>
                                                 <button class="btn btn-sm btn-danger delete-user-btn" data-user-id="${user.userId}">
@@ -615,8 +666,52 @@
                 // 编辑用户
                 $('.edit-user-btn').click(function() {
                     const userId = $(this).data('user-id');
-                    // 跳转到编辑页面或显示编辑模态框
-                    alert('编辑用户功能尚未实现');
+                    const username = $(this).data('username');
+                    const email = $(this).data('email');
+                    const phone = $(this).data('phone');
+                    const role = $(this).data('role');
+                    const status = $(this).data('status');
+
+                    $('#editUserId').val(userId);
+                    $('#editUsername').val(username);
+                    $('#editEmail').val(email);
+                    $('#editPhone').val(phone);
+                    $('#editRole').val(role);
+                    $('#editStatus').val(status);
+
+                    const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+                    modal.show();
+                });
+
+                $('#confirmEditBtn').off('click').on('click', function() {
+                    const userId = $('#editUserId').val();
+                    const data = {
+                        username: $('#editUsername').val(),
+                        email: $('#editEmail').val(),
+                        phone: $('#editPhone').val(),
+                        role: $('#editRole').val(),
+                        status: parseInt($('#editStatus').val(), 10)
+                    };
+
+                    $.ajax({
+                        url: `/api/admin/users/${userId}`,
+                        type: 'PUT',
+                        contentType: 'application/json',
+                        data: JSON.stringify(data),
+                        success: function(response) {
+                            if (response.code === 0) {
+                                alert('用户编辑成功');
+                                const modal = bootstrap.Modal.getInstance(document.getElementById('editUserModal'));
+                                modal.hide();
+                                loadUsers(currentPage);
+                            } else {
+                                alert('用户编辑失败：' + response.message);
+                            }
+                        },
+                        error: function(xhr, status, error) {
+                            alert('用户编辑失败：' + error);
+                        }
+                    });
                 });
                 
                 // 删除用户

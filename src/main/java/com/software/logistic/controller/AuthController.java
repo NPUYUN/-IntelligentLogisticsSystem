@@ -6,7 +6,9 @@ import com.software.logistic.dto.RegisterRequest;
 import com.software.logistic.entity.User;
 import com.software.logistic.repository.UserRepository;
 import com.software.logistic.service.AuthService;
+import com.software.logistic.service.ActiveSessionService;
 import com.software.logistic.service.OperationLogService;
+import com.software.logistic.utils.JwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
@@ -30,6 +32,12 @@ public class AuthController {
     
     @Autowired
     private UserRepository userRepository;
+    
+    @Autowired
+    private ActiveSessionService activeSessionService;
+    
+    @Autowired
+    private JwtUtil jwtUtil;
 
     /**
      * 用户登录
@@ -86,6 +94,17 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseResult<?> logout(HttpServletRequest request) {
         authService.logout();
+        
+        String authorizationHeader = request.getHeader("Authorization");
+        if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
+            String token = authorizationHeader.substring(7);
+            try {
+                Long userId = jwtUtil.getUserIdFromToken(token);
+                if (userId != null) {
+                    activeSessionService.invalidate(userId);
+                }
+            } catch (Exception ignored) { }
+        }
         
         // 记录退出日志
         String ipAddress = request.getRemoteAddr();

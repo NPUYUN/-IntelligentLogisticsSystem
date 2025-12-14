@@ -344,7 +344,7 @@
             <li><a href="index.html"><i class="fa fa-dashboard"></i> 仪表盘</a></li>
             <li><a href="order-management.html" class="active"><i class="fa fa-shopping-cart"></i> 订单管理</a></li>
             <li><a href="delivery-management.html"><i class="fa fa-motorcycle"></i> 配送管理</a></li>
-            <li><a href="warehouse-management.html"><i class="fa fa-warehouse"></i> 仓库管理</a></li>
+            <li><a href="warehouse-management.html"><i class="fa fa-building"></i> 仓库管理</a></li>
             <li><a href="report.html"><i class="fa fa-bar-chart"></i> 报表分析</a></li>
             <li><a href="profile.html"><i class="fa fa-user"></i> 个人资料</a></li>
         </ul>
@@ -365,6 +365,13 @@
                     <i class="fa fa-sign-out"></i> 退出登录
                 </button>
             </div>
+        </div>
+
+        <!-- 返回按钮 -->
+        <div class="mb-4">
+            <a href="order-management.html" class="btn btn-secondary">
+                <i class="fa fa-arrow-left"></i> 返回订单管理
+            </a>
         </div>
 
         <!-- 订单基本信息 -->
@@ -419,6 +426,9 @@
                 </div>
             </div>
         </div>
+        <button class="btn btn-danger" id="deleteOrderBtn" style="position: fixed; bottom: 20px; right: 20px; z-index: 1000;">
+            <i class="fa fa-trash"></i> 删除订单
+        </button>
 
         <!-- 订单商品列表 -->
         <div class="card">
@@ -469,21 +479,7 @@
         $(document).ready(function() {
             // 退出登录
             $('#logoutBtn').click(function() {
-                // 清除localStorage中的用户信息
-                localStorage.removeItem('userInfo');
-                // 调用退出登录API
-                $.ajax({
-                    url: '/api/logout',
-                    type: 'POST',
-                    success: function(response) {
-                        // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
-                    },
-                    error: function(xhr, status, error) {
-                        // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
-                    }
-                });
+                logout();
             });
             
             // 获取URL参数中的订单ID
@@ -553,10 +549,38 @@
                     },
                     error: function(xhr, status, error) {
                         console.error('加载订单详情失败:', error);
-                        alert('加载订单详情失败，请重试');
+                        alert('加载订单详情失败，请稍后重试');
                     }
                 });
             }
+            
+            // 删除订单
+            $('#deleteOrderBtn').click(function() {
+                const orderId = getOrderIdFromUrl();
+                if (!orderId) {
+                    alert('订单ID无效');
+                    return;
+                }
+                if (!confirm('确定要删除该订单吗？此操作不可恢复。')) {
+                    return;
+                }
+                $.ajax({
+                    url: `/api/manager/orders/${orderId}`,
+                    type: 'DELETE',
+                    success: function(response) {
+                        if (response.code === 0) {
+                            alert('订单删除成功');
+                            window.location.href = 'order-management.html';
+                        } else {
+                            alert(response.message || '订单删除失败');
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('删除订单失败:', error);
+                        alert('删除订单失败，请稍后重试');
+                    }
+                });
+            });
             
             // 获取订单状态文本
             function getOrderStatusText(status) {

@@ -130,6 +130,58 @@ public class ManagerController {
 
         return ResponseResult.success("成功", result);
     }
+    
+    /**
+     * 物流经理获取所有配送员列表
+     * 支持两个路径以兼容现有前端
+     * @return 配送员列表及统计
+     */
+    @GetMapping({"/delivery-men", "/delivery/men"})
+    public ResponseResult<?> getAllDeliveryMen() {
+        List<User> deliveryMen = userRepository.findByRole("delivery");
+
+        // 最近24小时
+        Date last24h = new Date(System.currentTimeMillis() - 24 * 60 * 60 * 1000);
+
+        List<Map<String, Object>> result = deliveryMen.stream().map(dm -> {
+            Map<String, Object> map = new HashMap<>();
+            map.put("deliveryManId", dm.getId());
+            map.put("name", dm.getUsername());
+            map.put("phone", dm.getPhone());
+            long pending = deliveryTaskRepository.countByDeliveryManIdAndStatus(dm.getId(), "PENDING");
+            long completedToday = deliveryTaskRepository.countByDeliveryManIdAndStatusAndCreateTimeAfter(dm.getId(), "COMPLETED", last24h);
+            map.put("pendingTasks", pending);
+            map.put("completedToday", completedToday);
+            return map;
+        }).collect(Collectors.toList());
+
+        return ResponseResult.success("成功", result);
+    }
+    
+    @GetMapping({"/delivery-men/{deliveryManId}", "/delivery/men/{deliveryManId}"})
+    public ResponseResult<?> getDeliveryManDetail(@PathVariable Long deliveryManId) {
+        User deliveryMan = userRepository.findById(deliveryManId)
+                .filter(u -> "delivery".equals(u.getRole()))
+                .orElseThrow(() -> new RuntimeException("配送员不存在"));
+        long pending = deliveryTaskRepository.countByDeliveryManIdAndStatus(deliveryManId, "PENDING")
+                + deliveryTaskRepository.countByDeliveryManIdAndStatus(deliveryManId, "ASSIGNED");
+        long delivering = deliveryTaskRepository.countByDeliveryManIdAndStatus(deliveryManId, "DELIVERING")
+                + deliveryTaskRepository.countByDeliveryManIdAndStatus(deliveryManId, "PICKED_UP");
+        long completed = deliveryTaskRepository.countByDeliveryManIdAndStatus(deliveryManId, "COMPLETED")
+                + deliveryTaskRepository.countByDeliveryManIdAndStatus(deliveryManId, "DELIVERED");
+        int total = deliveryTaskRepository.findByDeliveryManId(deliveryManId, Sort.by(Sort.Direction.DESC, "createTime")).size();
+        Map<String, Object> result = new HashMap<>();
+        result.put("deliveryManId", deliveryMan.getId());
+        result.put("name", deliveryMan.getUsername());
+        result.put("phone", deliveryMan.getPhone());
+        result.put("email", deliveryMan.getEmail());
+        result.put("createTime", deliveryMan.getCreateTime());
+        result.put("pendingTasks", pending);
+        result.put("deliveringTasks", delivering);
+        result.put("completedTasks", completed);
+        result.put("totalTasks", total);
+        return ResponseResult.success("成功", result);
+    }
 
     /**
      * 物流经理订单列表
@@ -194,6 +246,73 @@ public class ManagerController {
         return ResponseResult.success("成功", result);
     }
 
+    /**
+     * 物流经理订单详情
+     * @param orderId 订单ID
+     * @return 订单详情（含商品明细）
+     */
+    @GetMapping("/orders/{orderId}")
+    public ResponseResult<?> getOrderDetail(@PathVariable Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("订单不存在"));
+
+        Map<String, Object> detail = new HashMap<>();
+        detail.put("orderId", order.getId());
+        detail.put("orderNumber", order.getOrderNumber());
+        detail.put("createTime", order.getCreateTime());
+        detail.put("deliveryMethod", order.getDeliveryMethod());
+        detail.put("status", order.getStatus());
+        detail.put("receiverName", order.getReceiverName());
+        detail.put("receiverPhone", order.getReceiverPhone());
+        detail.put("receiverAddress", order.getReceiverAddress());
+        detail.put("totalAmount", order.getTotalAmount());
+
+        List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
+        List<Map<String, Object>> itemList = items.stream().map(oi -> {
+            Map<String, Object> m = new HashMap<>();
+            Product product = productRepository.findById(oi.getProductId()).orElse(null);
+            m.put("productName", oi.getProductName());
+            m.put("productCode", product != null ? product.getProductCode() : null);
+            m.put("quantity", oi.getQuantity());
+            m.put("price", oi.getPrice());
+            m.put("stock", product != null ? product.getStock() : null);
+            return m;
+        }).collect(Collectors.toList());
+        detail.put("items", itemList);
+
+        return ResponseResult.success("成功", detail);
+    }
+
+    /**
+     * 物流经理删除订单
+     * @param orderId 订单ID
+     * @return 删除结果
+     */
+    @DeleteMapping("/orders/{orderId}")
+    public ResponseResult<?> deleteOrder(@PathVariable Long orderId, HttpServletRequest request) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("订单不存在"));
+        List<OrderItem> items = orderItemRepository.findByOrderId(orderId);
+        if (items != null && !items.isEmpty()) {
+            orderItemRepository.deleteAll(items);
+        }
+        orderRepository.delete(order);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        User user = userRepository.findByUsername(username).orElse(null);
+        String ipAddress = request.getRemoteAddr();
+        if (user != null) {
+            operationLogService.logOperation(
+                    user.getId(),
+                    user.getUsername(),
+                    user.getRole(),
+                    "DELETE_ORDER",
+                    "物流经理删除订单，订单ID：" + orderId + "，订单号：" + order.getOrderNumber(),
+                    ipAddress
+            );
+        }
+        return ResponseResult.success("订单删除成功");
+    }
     /**
      * 物流经理审核订单
      * @param orderId 订单ID
@@ -471,6 +590,28 @@ public class ManagerController {
         taskMap.put("expectedDeliveryTime", "2025-01-01 18:00:00"); // 模拟数据
         
         return ResponseResult.success("成功", taskMap);
+    }
+    
+    @DeleteMapping("/delivery/tasks/{taskId}")
+    public ResponseResult<?> deleteDeliveryTask(@PathVariable Long taskId, HttpServletRequest request) {
+        DeliveryTask task = deliveryTaskRepository.findById(taskId)
+                .orElseThrow(() -> new RuntimeException("配送任务不存在"));
+        deliveryTaskRepository.delete(task);
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        User currentUser = userRepository.findByUsername(username).orElse(null);
+        String ipAddress = request.getRemoteAddr();
+        if (currentUser != null) {
+            operationLogService.logOperation(
+                    currentUser.getId(),
+                    currentUser.getUsername(),
+                    currentUser.getRole(),
+                    "DELETE_DELIVERY_TASK",
+                    "物流经理删除配送任务，任务ID：" + taskId + "，订单号：" + task.getOrderNumber(),
+                    ipAddress
+            );
+        }
+        return ResponseResult.success("配送任务删除成功");
     }
 
     /**

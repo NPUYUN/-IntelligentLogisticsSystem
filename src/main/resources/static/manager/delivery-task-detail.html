@@ -344,7 +344,7 @@
             <li><a href="index.html"><i class="fa fa-dashboard"></i> 仪表盘</a></li>
             <li><a href="order-management.html"><i class="fa fa-shopping-cart"></i> 订单管理</a></li>
             <li><a href="delivery-management.html" class="active"><i class="fa fa-motorcycle"></i> 配送管理</a></li>
-            <li><a href="warehouse-management.html"><i class="fa fa-warehouse"></i> 仓库管理</a></li>
+            <li><a href="warehouse-management.html"><i class="fa fa-building"></i> 仓库管理</a></li>
             <li><a href="report.html"><i class="fa fa-bar-chart"></i> 报表分析</a></li>
             <li><a href="profile.html"><i class="fa fa-user"></i> 个人资料</a></li>
         </ul>
@@ -365,6 +365,13 @@
                     <i class="fa fa-sign-out"></i> 退出登录
                 </button>
             </div>
+        </div>
+
+        <!-- 返回按钮 -->
+        <div class="mb-4">
+            <a href="delivery-management.html" class="btn btn-secondary">
+                <i class="fa fa-arrow-left"></i> 返回配送管理
+            </a>
         </div>
 
         <!-- 配送任务基本信息 -->
@@ -431,6 +438,9 @@
                 </div>
             </div>
         </div>
+        <button class="btn btn-danger" id="deleteTaskBtn" style="position: fixed; bottom: 20px; right: 20px; z-index: 1000;">
+            <i class="fa fa-trash"></i> 删除配送
+        </button>
     </div>
 
     <!-- 引入jQuery -->
@@ -451,11 +461,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });
@@ -571,6 +581,33 @@
             
             // 初始化页面数据
             loadDeliveryTaskDetail();
+            
+            $('#deleteTaskBtn').click(function() {
+                const taskId = getTaskIdFromUrl();
+                if (!taskId) {
+                    alert('任务ID无效');
+                    return;
+                }
+                if (!confirm('确定要删除该配送任务吗？此操作不可恢复。')) {
+                    return;
+                }
+                $.ajax({
+                    url: `/api/manager/delivery/tasks/${taskId}`,
+                    type: 'DELETE',
+                    success: function(response) {
+                        if (response.code === 0) {
+                            alert('配送任务删除成功');
+                            window.location.href = 'delivery-management.html';
+                        } else {
+                            alert(response.message || '配送任务删除失败');
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('删除配送任务失败:', error);
+                        alert('删除配送任务失败，请稍后重试');
+                    }
+                });
+            });
         });
     </script>
 </body>

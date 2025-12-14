@@ -64,4 +64,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
      * 根据创建时间范围查询订单列表
      */
     List<Order> findByCreateTimeBetween(Date startDate, Date endDate);
+
+    /**
+     * 根据状态和创建时间范围查询订单列表
+     */
+    List<Order> findByStatusAndCreateTimeBetween(String status, Date startDate, Date endDate);
 }

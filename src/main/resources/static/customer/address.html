@@ -461,17 +461,31 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="form-group">
-                            <label for="province" class="form-label">省份</label>
-                            <input type="text" class="form-control" id="province" name="province" placeholder="请输入省份" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="city" class="form-label">城市</label>
-                            <input type="text" class="form-control" id="city" name="city" placeholder="请输入城市" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="district" class="form-label">区县</label>
-                            <input type="text" class="form-control" id="district" name="district" placeholder="请输入区县" required>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="province" class="form-label">省</label>
+                                    <select class="form-select" id="province" name="province" required>
+                                        <option value="">请选择省</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4" id="cityWrapper">
+                                <div class="form-group">
+                                    <label for="city" class="form-label">市</label>
+                                    <select class="form-select" id="city" name="city" required>
+                                        <option value="">请选择市</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label for="district" class="form-label">区/县</label>
+                                    <select class="form-select" id="district" name="district" required>
+                                        <option value="">请选择区/县</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                         <div class="form-group">
                             <label for="detailAddress" class="form-label">详细地址</label>
@@ -509,11 +523,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });
@@ -689,6 +703,13 @@
                 $('#addressForm')[0].reset();
                 $('#addressId').val('');
                 $('#addressModalLabel').text('添加新地址');
+                // 初始化省市区联动
+                initCascadingAddress({
+                    province: '#province',
+                    city: '#city',
+                    district: '#district',
+                    cityWrapper: '#cityWrapper'
+                });
                 addressModal.show();
             });
             
@@ -697,6 +718,13 @@
                 // 编辑地址
                 $('.edit-btn').click(function() {
                     const addressId = $(this).data('id');
+                    // 初始化省市区联动
+                    initCascadingAddress({
+                        province: '#province',
+                        city: '#city',
+                        district: '#district',
+                        cityWrapper: '#cityWrapper'
+                    });
                     loadAddressForEdit(addressId);
                 });
                 

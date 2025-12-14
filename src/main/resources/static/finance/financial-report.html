@@ -326,9 +326,12 @@
                         <div class="mb-3">
                             <label for="reportType" class="form-label fw-medium">报表类型</label>
                             <select class="form-select form-select-sm" id="reportType">
-                                <option value="monthly">月度报表</option>
-                                <option value="quarterly">季度报表</option>
-                                <option value="yearly">年度报表</option>
+                                <option value="daily">日报</option>
+                                <option value="weekly">周报</option>
+                                <option value="monthly">月报</option>
+                                <option value="quarterly">季报</option>
+                                <option value="yearly">年报</option>
+                                <option value="total">总报</option>
                             </select>
                         </div>
                     </div>
@@ -340,7 +343,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-3" id="monthCol">
                         <div class="mb-3">
                             <label for="month" class="form-label fw-medium">月份</label>
                             <select class="form-select form-select-sm" id="month">
@@ -359,7 +362,7 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-3" id="quarterCol" style="display:none;">
                         <div class="mb-3">
                             <label for="quarter" class="form-label fw-medium">季度</label>
                             <select class="form-select form-select-sm" id="quarter">
@@ -368,6 +371,18 @@
                                 <option value="3">第三季度</option>
                                 <option value="4">第四季度</option>
                             </select>
+                        </div>
+                    </div>
+                    <div class="col-md-3" id="dayCol" style="display:none;">
+                        <div class="mb-3">
+                            <label for="day" class="form-label fw-medium">日期</label>
+                            <select class="form-select form-select-sm" id="day"></select>
+                        </div>
+                    </div>
+                    <div class="col-md-3" id="weekCol" style="display:none;">
+                        <div class="mb-3">
+                            <label for="week" class="form-label fw-medium">周数</label>
+                            <select class="form-select form-select-sm" id="week"></select>
                         </div>
                     </div>
                 </div>
@@ -450,12 +465,14 @@
         </div>
     </div>
 
-    <!-- 引入jQuery -->
-    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.4/dist/jquery.min.js"></script>
-    <!-- 引入Bootstrap JS -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        $(document).ready(function() {
+        <!-- 引入jQuery -->
+        <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.4/dist/jquery.min.js"></script>
+        <!-- 引入Bootstrap JS -->
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+        <!-- 引入通用JS（包含Authorization头和401处理） -->
+        <script src="../common.js"></script>
+        <script>
+            $(document).ready(function() {
             // 动态生成年份选项
             function generateYearOptions() {
                 const yearSelect = $('#year');
@@ -490,11 +507,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });
@@ -506,6 +523,8 @@
                 const year = $('#year').val();
                 const month = $('#month').val();
                 const quarter = $('#quarter').val();
+                const day = $('#day').val();
+                const week = $('#week').val();
                 
                 // 显示加载状态
                 $('#incomeDetail').html('<tr><td colspan="6" class="text-center"><i class="fa fa-spinner fa-spin"></i> 正在生成报表...</td></tr>');
@@ -517,7 +536,9 @@
                         type: reportType,
                         year: year,
                         month: month,
-                        quarter: quarter
+                        quarter: quarter,
+                        day: day,
+                        week: week
                     },
                     success: function(response) {
                         if (response.code === 0) {
@@ -525,9 +546,12 @@
                             
                             // 报表类型映射
                             const reportTypeMap = {
-                                'monthly': '月度报表',
-                                'quarterly': '季度报表',
-                                'yearly': '年度报表'
+                                'daily': '日报',
+                                'weekly': '周报',
+                                'monthly': '月报',
+                                'quarterly': '季报',
+                                'yearly': '年报',
+                                'total': '总报'
                             };
                             
                             // 填充财务数据
@@ -598,6 +622,8 @@
                 const year = $('#year').val();
                 const month = $('#month').val();
                 const quarter = $('#quarter').val();
+                const day = $('#day').val();
+                const week = $('#week').val();
                 
                 // 显示加载状态
                 const originalText = $(this).html();
@@ -611,7 +637,9 @@
                         type: reportType,
                         year: year,
                         month: month,
-                        quarter: quarter
+                        quarter: quarter,
+                        day: day,
+                        week: week
                     },
                     success: function(response) {
                         if (response.code === 0) {
@@ -675,9 +703,61 @@
                 generateReport();
             });
             
-            // 初始化生成报表
+            function daysInMonth(year, month) {
+                return new Date(year, month, 0).getDate();
+            }
+            function updateDayOptions() {
+                const year = parseInt($('#year').val(), 10);
+                const month = parseInt($('#month').val(), 10);
+                const daySelect = $('#day');
+                daySelect.empty();
+                const count = daysInMonth(year, month);
+                for (let d = 1; d <= count; d++) {
+                    daySelect.append($('<option></option>').val(d).text(d));
+                }
+            }
+            function computeWeeksInMonth(year, month) {
+                const firstDay = new Date(year, month - 1, 1).getDay();
+                const days = daysInMonth(year, month);
+                return Math.ceil((firstDay + days) / 7);
+            }
+            function updateWeekOptions() {
+                const year = parseInt($('#year').val(), 10);
+                const month = parseInt($('#month').val(), 10);
+                const weekSelect = $('#week');
+                weekSelect.empty();
+                const weeks = computeWeeksInMonth(year, month);
+                for (let w = 1; w <= weeks; w++) {
+                    weekSelect.append($('<option></option>').val(w).text(w));
+                }
+            }
+            function updateVisibility() {
+                const type = $('#reportType').val();
+                const showYear = type !== 'total';
+                const showMonth = type === 'daily' || type === 'weekly' || type === 'monthly';
+                const showDay = type === 'daily';
+                const showWeek = type === 'weekly';
+                const showQuarter = type === 'quarterly';
+                
+                $('#year').closest('.col-md-3').toggle(showYear);
+                $('#monthCol').toggle(showMonth);
+                $('#dayCol').toggle(showDay);
+                $('#weekCol').toggle(showWeek);
+                $('#quarterCol').toggle(showQuarter);
+            }
+            $('#reportType').on('change', function() {
+                updateVisibility();
+            });
+            $('#year, #month').on('change', function() {
+                updateDayOptions();
+                updateWeekOptions();
+            });
+            updateVisibility();
+            updateDayOptions();
+            updateWeekOptions();
+            // 初始化生成报表（确保依赖的下拉已就绪）
             generateReport();
         });
-    </script>
+        </script>
 </body>
 </html>

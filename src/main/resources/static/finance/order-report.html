@@ -304,9 +304,10 @@
         </div>
 
         <!-- 筛选区域 -->
-        <div class="filter-section">
+        <div class="filter-section shadow-sm">
+            <h5 class="text-primary fw-bold mb-4">报表筛选</h5>
             <form id="orderReportFilterForm">
-                <div class="row">
+                <div class="row g-4">
                     <div class="col-md-3">
                         <div class="mb-3">
                             <label for="orderReportType" class="form-label">报表类型</label>
@@ -316,6 +317,7 @@
                                 <option value="monthly">月报</option>
                                 <option value="quarterly">季报</option>
                                 <option value="yearly">年报</option>
+                                <option value="total">总报</option>
                             </select>
                         </div>
                     </div>
@@ -346,15 +348,38 @@
                             </select>
                         </div>
                     </div>
-                    <div class="col-md-3">
-                        <div class="mb-3 d-flex align-items-end">
-                            <button type="submit" class="btn btn-primary me-2">
-                                <i class="fa fa-search"></i> 生成报表
-                            </button>
-                            <button type="button" class="btn btn-success" id="exportOrderReportBtn">
-                                <i class="fa fa-download"></i> 导出
-                            </button>
+                    <div class="col-md-3" id="orderDayCol" style="display:none;">
+                        <div class="mb-3">
+                            <label for="orderDay" class="form-label">日期</label>
+                            <select class="form-select" id="orderDay"></select>
                         </div>
+                    </div>
+                    <div class="col-md-3" id="orderWeekCol" style="display:none;">
+                        <div class="mb-3">
+                            <label for="orderWeek" class="form-label">周数</label>
+                            <select class="form-select" id="orderWeek"></select>
+                        </div>
+                    </div>
+                    <div class="col-md-3" id="orderQuarterCol" style="display:none;">
+                        <div class="mb-3">
+                            <label for="orderQuarter" class="form-label">季度</label>
+                            <select class="form-select" id="orderQuarter">
+                                <option value="1">第一季度</option>
+                                <option value="2">第二季度</option>
+                                <option value="3">第三季度</option>
+                                <option value="4">第四季度</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="row mt-4">
+                    <div class="col-md-12 d-flex justify-content-start">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="fa fa-search"></i> 生成报表
+                        </button>
+                        <button type="button" class="btn btn-success" id="exportOrderReportBtn">
+                            <i class="fa fa-download"></i> 导出
+                        </button>
                     </div>
                 </div>
             </form>
@@ -465,11 +490,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });
@@ -480,6 +505,9 @@
                 const reportType = $('#orderReportType').val();
                 const year = $('#orderYear').val();
                 const month = $('#orderMonth').val();
+                const day = $('#orderDay').val();
+                const week = $('#orderWeek').val();
+                const quarter = $('#orderQuarter').val();
                 
                 // 调用后端订单量报表API获取真实数据
                 $.ajax({
@@ -488,7 +516,10 @@
                     data: {
                         reportType: reportType,
                         year: year,
-                        month: month
+                        month: month,
+                        day: day,
+                        week: week,
+                        quarter: quarter
                     },
                     success: function(response) {
                         if (response.code === 0) {
@@ -663,6 +694,9 @@
                 const reportType = $('#orderReportType').val();
                 const year = $('#orderYear').val();
                 const month = $('#orderMonth').val();
+                const day = $('#orderDay').val();
+                const week = $('#orderWeek').val();
+                const quarter = $('#orderQuarter').val();
                 
                 // 调用后端API获取真实数据用于导出
                 $.ajax({
@@ -671,7 +705,10 @@
                     data: {
                         reportType: reportType,
                         year: year,
-                        month: month
+                        month: month,
+                        day: day,
+                        week: week,
+                        quarter: quarter
                     },
                     success: function(response) {
                         if (response.code === 0) {
@@ -691,14 +728,27 @@
                                     'weekly': '周报',
                                     'monthly': '月报',
                                     'quarterly': '季报',
-                                    'yearly': '年报'
+                                    'yearly': '年报',
+                                    'total': '总报'
                                 };
                                 
                                 // 添加报表标题和筛选条件
                                 data.push(['订单量报表', '', '', '', '', '']);
                                 data.push(['报表类型', reportTypeMap[reportType] || reportType, '', '', '', '']);
-                                data.push(['年份', year, '', '', '', '']);
-                                data.push(['月份', month, '', '', '', '']);
+                                if (reportType !== 'total') {
+                                    data.push(['年份', year, '', '', '', '']);
+                                    if (reportType === 'daily') {
+                                        data.push(['月份', month, '', '', '', '']);
+                                        data.push(['日期', day, '', '', '', '']);
+                                    } else if (reportType === 'weekly') {
+                                        data.push(['月份', month, '', '', '', '']);
+                                        data.push(['周数', week, '', '', '', '']);
+                                    } else if (reportType === 'monthly') {
+                                        data.push(['月份', month, '', '', '', '']);
+                                    } else if (reportType === 'quarterly') {
+                                        data.push(['季度', quarter, '', '', '', '']);
+                                    }
+                                }
                                 data.push(['', '', '', '', '', '']);
                                 
                                 // 添加统计数据
@@ -764,6 +814,58 @@
                 e.preventDefault();
                 generateOrderReport();
             });
+            
+            function daysInMonth(year, month) {
+                return new Date(year, month, 0).getDate();
+            }
+            function updateDayOptions() {
+                const year = parseInt($('#orderYear').val(), 10);
+                const month = parseInt($('#orderMonth').val(), 10);
+                const daySelect = $('#orderDay');
+                daySelect.empty();
+                const count = daysInMonth(year, month);
+                for (let d = 1; d <= count; d++) {
+                    daySelect.append($('<option></option>').val(d).text(d));
+                }
+            }
+            function computeWeeksInMonth(year, month) {
+                const firstDay = new Date(year, month - 1, 1).getDay();
+                const days = daysInMonth(year, month);
+                return Math.ceil((firstDay + days) / 7);
+            }
+            function updateWeekOptions() {
+                const year = parseInt($('#orderYear').val(), 10);
+                const month = parseInt($('#orderMonth').val(), 10);
+                const weekSelect = $('#orderWeek');
+                weekSelect.empty();
+                const weeks = computeWeeksInMonth(year, month);
+                for (let w = 1; w <= weeks; w++) {
+                    weekSelect.append($('<option></option>').val(w).text(w));
+                }
+            }
+            function updateVisibility() {
+                const type = $('#orderReportType').val();
+                const showYear = type !== 'total';
+                const showMonth = type === 'daily' || type === 'weekly' || type === 'monthly';
+                const showDay = type === 'daily';
+                const showWeek = type === 'weekly';
+                const showQuarter = type === 'quarterly';
+                $('#orderYear').closest('.col-md-3').toggle(showYear);
+                $('#orderMonth').closest('.col-md-3').toggle(showMonth);
+                $('#orderDayCol').toggle(showDay);
+                $('#orderWeekCol').toggle(showWeek);
+                $('#orderQuarterCol').toggle(showQuarter);
+            }
+            $('#orderReportType').on('change', function() {
+                updateVisibility();
+            });
+            $('#orderYear, #orderMonth').on('change', function() {
+                updateDayOptions();
+                updateWeekOptions();
+            });
+            updateVisibility();
+            updateDayOptions();
+            updateWeekOptions();
             
             // 初始化生成报表
             generateOrderReport();

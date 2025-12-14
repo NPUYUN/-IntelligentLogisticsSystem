@@ -290,7 +290,7 @@
             <li><a href="index.html" class="active"><i class="fa fa-dashboard"></i> 仪表盘</a></li>
             <li><a href="order-management.html"><i class="fa fa-shopping-cart"></i> 订单管理</a></li>
             <li><a href="delivery-management.html"><i class="fa fa-motorcycle"></i> 配送管理</a></li>
-            <li><a href="warehouse-management.html"><i class="fa fa-warehouse"></i> 仓库管理</a></li>
+            <li><a href="warehouse-management.html"><i class="fa fa-building"></i> 仓库管理</a></li>
             <li><a href="report.html"><i class="fa fa-bar-chart"></i> 报表分析</a></li>
             <li><a href="profile.html"><i class="fa fa-user"></i> 个人资料</a></li>
         </ul>
@@ -389,19 +389,7 @@
             
             // 退出登录
             $('#logoutBtn').click(function() {
-                // 调用退出登录API
-                $.ajax({
-                    url: '/api/logout',
-                    type: 'POST',
-                    success: function(response) {
-                        // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
-                    },
-                    error: function(xhr, status, error) {
-                        // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
-                    }
-                });
+                logout();
             });
             
             // 加载统计数据

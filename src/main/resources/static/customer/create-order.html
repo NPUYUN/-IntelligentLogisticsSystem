@@ -399,21 +399,7 @@
         $(document).ready(function() {
             // 退出登录
             $('#logoutBtn').click(function() {
-                // 清除localStorage中的用户信息
-                localStorage.removeItem('userInfo');
-                // 调用退出登录API
-                $.ajax({
-                    url: '/api/logout',
-                    type: 'POST',
-                    success: function(response) {
-                        // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
-                    },
-                    error: function(xhr, status, error) {
-                        // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
-                    }
-                });
+                logout();
             });
             
             // 加载收货地址

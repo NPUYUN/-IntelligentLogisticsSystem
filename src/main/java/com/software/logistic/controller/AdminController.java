@@ -115,34 +115,51 @@ public class AdminController {
             status.put("serverIp", "127.0.0.1");
         }
         
-        // 获取CPU使用率
         try {
             com.sun.management.OperatingSystemMXBean osBean = (com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean();
-            double cpuUsage = osBean.getSystemCpuLoad() * 100;
+            double sysLoad = osBean.getSystemCpuLoad();
+            double cpuUsage = sysLoad >= 0 && sysLoad <= 1 ? (sysLoad * 100) : -1;
+            if (cpuUsage < 0) {
+                double procLoad = osBean.getProcessCpuLoad();
+                cpuUsage = procLoad >= 0 && procLoad <= 1 ? (procLoad * 100) : 0;
+            }
+            if (cpuUsage > 100) cpuUsage = 100;
             status.put("cpuUsage", String.format("%.1f%%", cpuUsage));
         } catch (Exception e) {
             status.put("cpuUsage", "0%");
         }
         
-        // 获取内存使用率
         try {
-            java.lang.management.MemoryMXBean memoryBean = java.lang.management.ManagementFactory.getMemoryMXBean();
-            long totalMemory = Runtime.getRuntime().totalMemory();
-            long freeMemory = Runtime.getRuntime().freeMemory();
-            long usedMemory = totalMemory - freeMemory;
-            double memoryUsage = (double) usedMemory / totalMemory * 100;
+            com.sun.management.OperatingSystemMXBean osBean = (com.sun.management.OperatingSystemMXBean) java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+            long totalPhysical = osBean.getTotalPhysicalMemorySize();
+            long freePhysical = osBean.getFreePhysicalMemorySize();
+            long usedPhysical = totalPhysical - freePhysical;
+            double memoryUsage = totalPhysical > 0 ? ((double) usedPhysical / totalPhysical * 100) : 0;
             status.put("memoryUsage", String.format("%.1f%%", memoryUsage));
         } catch (Exception e) {
             status.put("memoryUsage", "0%");
         }
         
-        // 获取磁盘使用率
         try {
-            File root = new File("/");
-            long totalSpace = root.getTotalSpace();
-            long freeSpace = root.getFreeSpace();
+            File[] roots = File.listRoots();
+            long totalSpace = 0;
+            long freeSpace = 0;
+            if (roots != null && roots.length > 0) {
+                for (File r : roots) {
+                    long t = r.getTotalSpace();
+                    if (t > 0) {
+                        totalSpace += t;
+                        freeSpace += r.getFreeSpace();
+                    }
+                }
+            }
+            if (totalSpace == 0) {
+                File root = new File("/");
+                totalSpace = root.getTotalSpace();
+                freeSpace = root.getFreeSpace();
+            }
             long usedSpace = totalSpace - freeSpace;
-            double diskUsage = (double) usedSpace / totalSpace * 100;
+            double diskUsage = totalSpace > 0 ? ((double) usedSpace / totalSpace * 100) : 0;
             status.put("diskUsage", String.format("%.1f%%", diskUsage));
         } catch (Exception e) {
             status.put("diskUsage", "0%");
@@ -367,11 +384,81 @@ public class AdminController {
         // 将空字符串转换为null，避免唯一约束冲突
         user.setEmail(user.getEmail() != null && !user.getEmail().isEmpty() ? user.getEmail() : null);
         user.setPhone(user.getPhone() != null && !user.getPhone().isEmpty() ? user.getPhone() : null);
+        if (user.getStatus() == null) {
+            user.setStatus(1);
+        }
+        
+        Long maxId = userRepository.findMaxId();
+        long nextId = ((maxId != null) ? maxId : 0L) + 1L;
+        user.setId(nextId);
         
         // 保存用户
         User savedUser = userRepository.save(user);
         
         return ResponseResult.success("用户创建成功", savedUser);
+    }
+
+    /**
+     * 系统管理员编辑用户信息
+     * @param userId 用户ID
+     * @param updateData 更新数据
+     * @return 编辑结果
+     */
+    @PutMapping("/users/{userId}")
+    public ResponseResult<?> editUser(@PathVariable Long userId, @RequestBody Map<String, Object> updateData) {
+        // 查询用户
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("用户不存在"));
+
+        // 用户名唯一性校验
+        if (updateData.containsKey("username") && updateData.get("username") != null) {
+            String newUsername = updateData.get("username").toString();
+            if (!newUsername.equals(user.getUsername()) && userRepository.findByUsername(newUsername).isPresent()) {
+                return ResponseResult.error("用户名已存在");
+            }
+            user.setUsername(newUsername);
+        }
+
+        // 邮箱唯一性校验
+        if (updateData.containsKey("email")) {
+            String email = Objects.toString(updateData.get("email"), null);
+            email = (email != null && !email.isEmpty()) ? email : null;
+            if (email != null && (user.getEmail() == null || !email.equals(user.getEmail())) && userRepository.findByEmail(email).isPresent()) {
+                return ResponseResult.error("邮箱已存在");
+            }
+            user.setEmail(email);
+        }
+
+        // 手机号唯一性校验
+        if (updateData.containsKey("phone")) {
+            String phone = Objects.toString(updateData.get("phone"), null);
+            phone = (phone != null && !phone.isEmpty()) ? phone : null;
+            if (phone != null && (user.getPhone() == null || !phone.equals(user.getPhone())) && userRepository.findByPhone(phone).isPresent()) {
+                return ResponseResult.error("手机号已存在");
+            }
+            user.setPhone(phone);
+        }
+
+        // 角色更新（不允许将系统管理员角色变更为非admin）
+        if (updateData.containsKey("role") && updateData.get("role") != null) {
+            String newRole = updateData.get("role").toString();
+            if ("admin".equals(user.getRole()) && !"admin".equals(newRole)) {
+                return ResponseResult.error("不允许修改系统管理员角色");
+            }
+            user.setRole(newRole);
+        }
+
+        // 状态更新（不允许禁用系统管理员）
+        if (updateData.containsKey("status") && updateData.get("status") != null) {
+            Integer status = Integer.valueOf(updateData.get("status").toString());
+            if ("admin".equals(user.getRole()) && status == 0) {
+                return ResponseResult.error("不能禁用系统管理员");
+            }
+            user.setStatus(status);
+        }
+
+        userRepository.save(user);
+        return ResponseResult.success("用户编辑成功");
     }
 
     /**

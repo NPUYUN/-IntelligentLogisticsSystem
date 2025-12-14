@@ -534,6 +534,62 @@ public class WarehouseController {
     }
     
     /**
+     * 删除仓库位置
+     * @param locationId 位置ID
+     * @return 删除结果
+     */
+    @DeleteMapping("/locations/{locationId}")
+    public ResponseResult<?> deleteLocation(@PathVariable Long locationId, @RequestParam(value = "force", defaultValue = "false") boolean force, HttpServletRequest request) {
+        // 获取当前登录用户
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = authentication.getName();
+        User currentUser = userRepository.findByUsername(username).orElseThrow(() -> new RuntimeException("用户不存在"));
+        
+        // 查询位置
+        Location location = locationRepository.findById(locationId)
+                .orElseThrow(() -> new RuntimeException("位置不存在"));
+        
+        // 校验：仓库中仍有商品或使用量不为0时不允许删除
+        boolean hasProducts = location.getProducts() != null && !location.getProducts().isEmpty();
+        boolean usedNotZero = location.getUsed() != null && location.getUsed() > 0;
+        if (hasProducts || usedNotZero) {
+            if (!force) {
+                return ResponseResult.error(1002, "仓库内仍有商品或使用量不为0，无法删除");
+            } else {
+                if (location.getProducts() != null && !location.getProducts().isEmpty()) {
+                    for (Product p : location.getProducts()) {
+                        p.setLocation(null);
+                        productRepository.save(p);
+                    }
+                    // 清空位置的商品集合，避免级联删除误删商品
+                    location.getProducts().clear();
+                }
+                // 强制删除时清零使用量，保持数据一致性
+                if (usedNotZero) {
+                    location.setUsed(0);
+                    locationRepository.save(location);
+                }
+            }
+        }
+        
+        // 执行删除
+        locationRepository.delete(location);
+        
+        // 记录删除位置操作日志
+        String ipAddress = request.getRemoteAddr();
+        operationLogService.logOperation(
+            currentUser.getId(),
+            currentUser.getUsername(),
+            currentUser.getRole(),
+            force ? "FORCE_DELETE_LOCATION" : "DELETE_LOCATION",
+            "仓库管理员删除仓库位置：" + location.getLocationCode(),
+            ipAddress
+        );
+        
+        return ResponseResult.success("仓库位置删除成功");
+    }
+    
+    /**
      * 下载库存导入模板
      * @param response HTTP响应
      */

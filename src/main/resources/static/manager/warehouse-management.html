@@ -308,7 +308,7 @@
             <li><a href="index.html"><i class="fa fa-dashboard"></i> 仪表盘</a></li>
             <li><a href="order-management.html"><i class="fa fa-shopping-cart"></i> 订单管理</a></li>
             <li><a href="delivery-management.html"><i class="fa fa-motorcycle"></i> 配送管理</a></li>
-            <li><a href="warehouse-management.html" class="active"><i class="fa fa-warehouse"></i> 仓库管理</a></li>
+            <li><a href="warehouse-management.html" class="active"><i class="fa fa-archive"></i> 仓库管理</a></li>
             <li><a href="report.html"><i class="fa fa-bar-chart"></i> 报表分析</a></li>
             <li><a href="profile.html"><i class="fa fa-user"></i> 个人资料</a></li>
         </ul>
@@ -334,7 +334,7 @@
         <!-- 仓库列表 -->
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title">仓库列表</h5>
+                <h5 class="card-title"><i class="fa fa-building"></i> 仓库列表</h5>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -365,7 +365,7 @@
         <!-- 仓库管理员列表 -->
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title">仓库管理员列表</h5>
+                <h5 class="card-title"><i class="fa fa-users"></i> 仓库管理员列表</h5>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -389,7 +389,7 @@
         <!-- 库存预警 -->
         <div class="card">
             <div class="card-header">
-                <h5 class="card-title">库存预警</h5>
+                <h5 class="card-title"><i class="fa fa-exclamation-triangle"></i> 库存预警</h5>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -430,11 +430,11 @@
                     type: 'POST',
                     success: function(response) {
                         // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     },
                     error: function(xhr, status, error) {
                         // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
+                        window.location.href = '/index.html';
                     }
                 });
             });

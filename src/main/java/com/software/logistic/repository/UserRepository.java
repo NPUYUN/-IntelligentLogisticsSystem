@@ -19,6 +19,8 @@ public interface UserRepository extends JpaRepository<User, Long>, org.springfra
     boolean existsByUsername(String username);
     boolean existsByEmail(String email);
     boolean existsByPhone(String phone);
+    @Query("select coalesce(max(u.id), 0) from User u")
+    Long findMaxId();
     
     /**
      * 根据角色查询用户列表

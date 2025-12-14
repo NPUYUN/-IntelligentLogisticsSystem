@@ -1,18 +1,16 @@
 package com.software.logistic.controller;
 
 import com.software.logistic.common.ResponseResult;
-import com.software.logistic.entity.Expense;
 import com.software.logistic.entity.Order;
 import com.software.logistic.repository.ExpenseRepository;
 import com.software.logistic.repository.OrderRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
+import java.text.SimpleDateFormat;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -28,20 +26,16 @@ public class FinanceController {
 
     /**
      * 财务人员仪表盘统计
-     * @return 统计数据
      */
     @GetMapping("/stats")
     public ResponseResult<?> getStats() {
-        // 只统计完成配送的订单
         Page<Order> completedOrdersPage = orderRepository.findByStatus("COMPLETED", Pageable.unpaged());
         List<Order> completedOrders = completedOrdersPage.getContent();
         
-        // 统计总营收，添加空值检查
         BigDecimal totalRevenue = completedOrders.stream()
                 .map(order -> order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // 统计订单数量
         long orderCount = completedOrders.size();
 
         Map<String, Object> stats = new HashMap<>();
@@ -53,26 +47,21 @@ public class FinanceController {
 
     /**
      * 财务人员月度营收趋势
-     * @return 月度营收趋势
      */
     @GetMapping("/revenue/trend")
     public ResponseResult<?> getRevenueTrend() {
-        // 获取所有完成配送的订单
         Page<Order> completedOrdersPage = orderRepository.findByStatus("COMPLETED", Pageable.unpaged());
         List<Order> completedOrders = completedOrdersPage.getContent();
         
-        // 按月份分组并计算营收
         Map<String, BigDecimal> monthlyRevenue = completedOrders.stream()
                 .collect(Collectors.groupingBy(
                         order -> {
-                            // 格式化日期为 yyyy-MM 格式
-                            java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("yyyy-MM");
+                            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM");
                             return sdf.format(order.getCreateTime());
                         },
                         Collectors.reducing(BigDecimal.ZERO, Order::getTotalAmount, BigDecimal::add)
                 ));
         
-        // 转换为前端需要的格式
         List<Map<String, Object>> trend = monthlyRevenue.entrySet().stream()
                 .map(entry -> {
                     Map<String, Object> monthMap = new HashMap<>();
@@ -87,84 +76,31 @@ public class FinanceController {
     }
 
     /**
-     * 财务人员财务报表
-     * @param type 报表类型
-     * @param year 年份
-     * @param month 月份
-     * @param quarter 季度
-     * @return 财务报表
+     * 财务人员财务报表 (Logistics Cost Report / Revenue Report)
+     * Strictly filters data within the time range.
      */
     @GetMapping("/report")
     public ResponseResult<?> getFinancialReport(
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String year,
             @RequestParam(required = false) String month,
-            @RequestParam(required = false) String quarter) {
-        // 只获取完成配送的订单
-        Page<Order> completedOrdersPage = orderRepository.findByStatus("COMPLETED", Pageable.unpaged());
-        List<Order> completedOrders = completedOrdersPage.getContent();
+            @RequestParam(required = false) String quarter,
+            @RequestParam(required = false) String week,
+            @RequestParam(required = false) String day) {
         
-        // 根据筛选条件过滤订单
-        List<Order> filteredOrders = completedOrders.stream()
-                .filter(order -> {
-                    // 获取订单创建时间
-                    Date createTime = order.getCreateTime();
-                    if (createTime == null) {
-                        return false;
-                    }
-                    
-                    // 格式化日期
-                    java.text.SimpleDateFormat yearFormat = new java.text.SimpleDateFormat("yyyy");
-                    java.text.SimpleDateFormat monthFormat = new java.text.SimpleDateFormat("MM");
-                    java.text.SimpleDateFormat quarterFormat = new java.text.SimpleDateFormat("MM");
-                    
-                    // 获取订单的年份、月份和季度
-                    String orderYear = yearFormat.format(createTime);
-                    String orderMonth = monthFormat.format(createTime);
-                    int orderMonthInt = Integer.parseInt(orderMonth);
-                    String orderQuarter = String.valueOf((orderMonthInt - 1) / 3 + 1);
-                    
-                    // 根据报表类型筛选
-                    if (type != null) {
-                        switch (type) {
-                            case "monthly":
-                                // 月度报表：年份和月份都匹配
-                                if (year != null && !year.equals(orderYear)) {
-                                    return false;
-                                }
-                                if (month != null && !month.equals(orderMonth)) {
-                                    return false;
-                                }
-                                break;
-                            case "quarterly":
-                                // 季度报表：年份和季度都匹配
-                                if (year != null && !year.equals(orderYear)) {
-                                    return false;
-                                }
-                                if (quarter != null && !quarter.equals(orderQuarter)) {
-                                    return false;
-                                }
-                                break;
-                            case "yearly":
-                                // 年度报表：年份匹配
-                                if (year != null && !year.equals(orderYear)) {
-                                    return false;
-                                }
-                                break;
-                        }
-                    }
-                    
-                    return true;
-                })
-                .collect(Collectors.toList());
+        Date[] dateRange = getDateRange(type, year, month, quarter, week, day);
+        Date startDate = dateRange[0];
+        Date endDate = dateRange[1];
+
+        // Directly query database with strict date range and status
+        List<Order> filteredOrders = orderRepository.findByStatusAndCreateTimeBetween("COMPLETED", startDate, endDate);
         
-        // 统计总营收，添加空值检查
         BigDecimal totalRevenue = filteredOrders.stream()
                 .map(order -> order.getTotalAmount() != null ? order.getTotalAmount() : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // 处理订单数据，转换为前端需要的格式
         List<Map<String, Object>> details = filteredOrders.stream()
+                .sorted(Comparator.comparing(Order::getCreateTime).reversed())
                 .map(order -> {
                     Map<String, Object> orderMap = new HashMap<>();
                     orderMap.put("orderNumber", order.getOrderNumber());
@@ -186,69 +122,30 @@ public class FinanceController {
     
     /**
      * 财务人员订单量报表
-     * @param reportType 报表类型（daily, weekly, monthly, quarterly, yearly）
-     * @param yearParam 年份
-     * @param month 月份
-     * @return 订单量报表
+     * Supports daily (hourly), weekly/monthly (daily), quarterly/yearly (monthly), and total (monthly)
      */
     @GetMapping("/order-report")
     public ResponseResult<?> getOrderReport(
             @RequestParam(defaultValue = "monthly") String reportType,
-            @RequestParam(required = false) String yearParam,
-            @RequestParam(required = false) String month) {
-        // 获取所有订单
-        Page<Order> allOrdersPage = orderRepository.findAll(Pageable.unpaged());
-        List<Order> allOrders = allOrdersPage.getContent();
+            @RequestParam(required = false) String year,
+            @RequestParam(required = false) String month,
+            @RequestParam(required = false) String quarter,
+            @RequestParam(required = false) String week,
+            @RequestParam(required = false) String day) {
         
-        // 如果没有指定年份，使用当前年份
-        String year;
-        if (yearParam == null) {
-            java.text.SimpleDateFormat yearFormat = new java.text.SimpleDateFormat("yyyy");
-            year = yearFormat.format(new Date());
-        } else {
-            year = yearParam;
-        }
+        Date[] dateRange = getDateRange(reportType, year, month, quarter, week, day);
+        Date startDate = dateRange[0];
+        Date endDate = dateRange[1];
+
+        // Directly query database with strict date range
+        List<Order> filteredOrders = orderRepository.findByCreateTimeBetween(startDate, endDate);
         
-        // 根据年份过滤订单
-        final String finalYear = year;
-        List<Order> filteredByYear = allOrders.stream()
-                .filter(order -> {
-                    Date createTime = order.getCreateTime();
-                    if (createTime == null) {
-                        return false;
-                    }
-                    java.text.SimpleDateFormat yearFormat = new java.text.SimpleDateFormat("yyyy");
-                    String orderYear = yearFormat.format(createTime);
-                    return finalYear.equals(orderYear);
-                })
-                .collect(Collectors.toList());
-        
-        // 如果指定了月份，进一步过滤
-        List<Order> filteredOrders = filteredByYear;
-        if (month != null) {
-            final String finalMonth = month;
-            filteredOrders = filteredByYear.stream()
-                    .filter(order -> {
-                        Date createTime = order.getCreateTime();
-                        if (createTime == null) {
-                            return false;
-                        }
-                        java.text.SimpleDateFormat monthFormat = new java.text.SimpleDateFormat("MM");
-                        String orderMonth = monthFormat.format(createTime);
-                        return finalMonth.equals(orderMonth);
-                    })
-                    .collect(Collectors.toList());
-        }
-        
-        // 统计总订单量
         long totalOrders = filteredOrders.size();
         
-        // 统计已完成订单量
         long completedOrders = filteredOrders.stream()
                 .filter(order -> "COMPLETED".equals(order.getStatus()))
                 .count();
         
-        // 计算平均订单金额
         BigDecimal avgOrderAmount = BigDecimal.ZERO;
         if (totalOrders > 0) {
             BigDecimal totalAmount = filteredOrders.stream()
@@ -257,13 +154,11 @@ public class FinanceController {
             avgOrderAmount = totalAmount.divide(BigDecimal.valueOf(totalOrders), 2, BigDecimal.ROUND_HALF_UP);
         }
         
-        // 按报表类型生成订单量趋势数据
-        Map<String, List<Map<String, Object>>> trendData = generateOrderTrend(filteredOrders, reportType);
+        // Generate trend data with 0-filling logic
+        Map<String, List<Map<String, Object>>> trendData = generateOrderTrend(filteredOrders, reportType, startDate, endDate);
         
-        // 生成订单类型分布数据
         Map<String, Object> orderTypeDistribution = generateOrderTypeDistribution(filteredOrders);
         
-        // 构建响应数据
         Map<String, Object> result = new HashMap<>();
         result.put("totalOrders", totalOrders);
         result.put("completedOrders", completedOrders);
@@ -275,127 +170,204 @@ public class FinanceController {
         return ResponseResult.success("成功", result);
     }
     
-    /**
-     * 生成订单量趋势数据
-     * @param orders 订单列表
-     * @param reportType 报表类型
-     * @return 订单量趋势数据
-     */
-    private Map<String, List<Map<String, Object>>> generateOrderTrend(List<Order> orders, String reportType) {
-        Map<String, Long> orderCountByPeriod = new HashMap<>();
+    private Date[] getDateRange(String type, String yearStr, String monthStr, String quarterStr, String weekStr, String dayStr) {
+        Calendar cal = Calendar.getInstance();
+        cal.setFirstDayOfWeek(Calendar.MONDAY);
+        Date startDate;
+        Date endDate;
         
-        // 按不同报表类型分组统计订单量
-        for (Order order : orders) {
-            Date createTime = order.getCreateTime();
-            if (createTime == null) {
-                continue;
-            }
-            
-            String periodKey = "";
-            java.text.SimpleDateFormat sdf = null;
-            
-            switch (reportType) {
-                case "daily":
-                    // 按天分组
-                    sdf = new java.text.SimpleDateFormat("yyyy-MM-dd");
-                    periodKey = sdf.format(createTime);
-                    break;
-                case "weekly":
-                    // 按周分组
-                    java.util.Calendar cal = java.util.Calendar.getInstance();
-                    cal.setTime(createTime);
-                    int weekOfYear = cal.get(java.util.Calendar.WEEK_OF_YEAR);
-                    periodKey = "Week " + weekOfYear;
-                    break;
-                case "monthly":
-                    // 按月分组
-                    sdf = new java.text.SimpleDateFormat("yyyy-MM");
-                    periodKey = sdf.format(createTime);
-                    break;
-                case "quarterly":
-                    // 按季度分组
-                    sdf = new java.text.SimpleDateFormat("yyyy");
-                    String year = sdf.format(createTime);
-                    java.util.Calendar quarterCal = java.util.Calendar.getInstance();
-                    quarterCal.setTime(createTime);
-                    // 使用Calendar.MONTH计算季度
-                    int month = quarterCal.get(java.util.Calendar.MONTH);
-                    int quarter = (month / 3) + 1;
-                    periodKey = year + "-Q" + quarter;
-                    break;
-                case "yearly":
-                    // 按年分组
-                    sdf = new java.text.SimpleDateFormat("yyyy");
-                    periodKey = sdf.format(createTime);
-                    break;
-                default:
-                    // 默认按月分组
-                    sdf = new java.text.SimpleDateFormat("yyyy-MM");
-                    periodKey = sdf.format(createTime);
-            }
-            
-            // 统计订单量
-            orderCountByPeriod.put(periodKey, orderCountByPeriod.getOrDefault(periodKey, 0L) + 1);
+        int year = yearStr != null ? Integer.parseInt(yearStr) : cal.get(Calendar.YEAR);
+
+        switch (type) {
+            case "daily":
+                int month = monthStr != null ? Integer.parseInt(monthStr) - 1 : cal.get(Calendar.MONTH);
+                int day = dayStr != null ? Integer.parseInt(dayStr) : cal.get(Calendar.DAY_OF_MONTH);
+                cal.set(year, month, day, 0, 0, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                startDate = cal.getTime();
+                cal.set(year, month, day, 23, 59, 59);
+                cal.set(Calendar.MILLISECOND, 999);
+                endDate = cal.getTime();
+                break;
+            case "weekly":
+                // Week calculation: If week is provided, calculate start/end of that week in the year
+                // If month is also provided, it might be ambiguous, usually week is week of year or week of month.
+                // Assuming week of month if month is present, or week of year if only year is present.
+                // Based on frontend logic, it seems to be week of month.
+                int wMonth = monthStr != null ? Integer.parseInt(monthStr) - 1 : cal.get(Calendar.MONTH);
+                int week = weekStr != null ? Integer.parseInt(weekStr) : 1;
+                
+                cal.set(Calendar.YEAR, year);
+                cal.set(Calendar.MONTH, wMonth);
+                cal.set(Calendar.WEEK_OF_MONTH, week);
+                cal.set(Calendar.DAY_OF_WEEK, Calendar.MONDAY);
+                cal.set(Calendar.HOUR_OF_DAY, 0);
+                cal.set(Calendar.MINUTE, 0);
+                cal.set(Calendar.SECOND, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                startDate = cal.getTime();
+                
+                cal.add(Calendar.DAY_OF_WEEK, 6);
+                cal.set(Calendar.HOUR_OF_DAY, 23);
+                cal.set(Calendar.MINUTE, 59);
+                cal.set(Calendar.SECOND, 59);
+                endDate = cal.getTime();
+                break;
+            case "monthly":
+                int mMonth = monthStr != null ? Integer.parseInt(monthStr) - 1 : cal.get(Calendar.MONTH);
+                cal.set(year, mMonth, 1, 0, 0, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                startDate = cal.getTime();
+                
+                cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+                cal.set(Calendar.HOUR_OF_DAY, 23);
+                cal.set(Calendar.MINUTE, 59);
+                cal.set(Calendar.SECOND, 59);
+                endDate = cal.getTime();
+                break;
+            case "quarterly":
+                int quarter = quarterStr != null ? Integer.parseInt(quarterStr) : 1;
+                int startMonth = (quarter - 1) * 3;
+                cal.set(year, startMonth, 1, 0, 0, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                startDate = cal.getTime();
+                
+                cal.set(Calendar.MONTH, startMonth + 2);
+                cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+                cal.set(Calendar.HOUR_OF_DAY, 23);
+                cal.set(Calendar.MINUTE, 59);
+                cal.set(Calendar.SECOND, 59);
+                endDate = cal.getTime();
+                break;
+            case "yearly":
+                cal.set(year, 0, 1, 0, 0, 0);
+                cal.set(Calendar.MILLISECOND, 0);
+                startDate = cal.getTime();
+                cal.set(year, 11, 31, 23, 59, 59);
+                endDate = cal.getTime();
+                break;
+            case "total":
+                // Last 5 years
+                cal.setTime(new Date());
+                cal.add(Calendar.YEAR, -5);
+                cal.set(Calendar.DAY_OF_YEAR, 1);
+                cal.set(Calendar.HOUR_OF_DAY, 0);
+                cal.set(Calendar.MINUTE, 0);
+                cal.set(Calendar.SECOND, 0);
+                startDate = cal.getTime();
+                
+                endDate = new Date(); // Up to now
+                break;
+            default:
+                // Default to current month
+                cal.set(Calendar.DAY_OF_MONTH, 1);
+                cal.set(Calendar.HOUR_OF_DAY, 0);
+                cal.set(Calendar.MINUTE, 0);
+                cal.set(Calendar.SECOND, 0);
+                startDate = cal.getTime();
+                cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+                cal.set(Calendar.HOUR_OF_DAY, 23);
+                cal.set(Calendar.MINUTE, 59);
+                cal.set(Calendar.SECOND, 59);
+                endDate = cal.getTime();
         }
+        return new Date[]{startDate, endDate};
+    }
+
+    private Map<String, List<Map<String, Object>>> generateOrderTrend(List<Order> orders, String reportType, Date startDate, Date endDate) {
+        Map<String, Long> orderCountMap = new HashMap<>();
+        SimpleDateFormat sdf;
         
-        // 转换为前端需要的格式
+        // Group data
+        for (Order order : orders) {
+            if (order.getCreateTime() == null) continue;
+            String key = "";
+            if ("daily".equals(reportType)) {
+                // Hourly: 0-23
+                Calendar c = Calendar.getInstance();
+                c.setTime(order.getCreateTime());
+                key = String.valueOf(c.get(Calendar.HOUR_OF_DAY));
+            } else if ("weekly".equals(reportType) || "monthly".equals(reportType)) {
+                // Daily: yyyy-MM-dd
+                sdf = new SimpleDateFormat("yyyy-MM-dd");
+                key = sdf.format(order.getCreateTime());
+            } else {
+                // Monthly: yyyy-MM
+                sdf = new SimpleDateFormat("yyyy-MM");
+                key = sdf.format(order.getCreateTime());
+            }
+            orderCountMap.put(key, orderCountMap.getOrDefault(key, 0L) + 1);
+        }
+
+        // Fill missing data
         List<Map<String, Object>> trend = new ArrayList<>();
-        List<String> labels = new ArrayList<>();
-        List<Long> data = new ArrayList<>();
-        
-        // 按时间顺序排序
-        List<String> sortedKeys = new ArrayList<>(orderCountByPeriod.keySet());
-        sortedKeys.sort(String::compareTo);
-        
-        for (String key : sortedKeys) {
-            long count = orderCountByPeriod.get(key);
+        Calendar cal = Calendar.getInstance();
+        cal.setTime(startDate);
+
+        while (!cal.getTime().after(endDate)) {
+            String key = "";
+            String displayLabel = "";
             
-            Map<String, Object> periodData = new HashMap<>();
-            periodData.put("period", key);
-            periodData.put("count", count);
-            trend.add(periodData);
-            
-            labels.add(key);
-            data.add(count);
+            if ("daily".equals(reportType)) {
+                // 0-23 hours
+                int hour = cal.get(Calendar.HOUR_OF_DAY);
+                key = String.valueOf(hour);
+                displayLabel = hour + ":00";
+                
+                // Add to trend
+                Map<String, Object> point = new HashMap<>();
+                point.put("period", displayLabel);
+                point.put("count", orderCountMap.getOrDefault(key, 0L));
+                trend.add(point);
+                
+                cal.add(Calendar.HOUR_OF_DAY, 1);
+            } else if ("weekly".equals(reportType) || "monthly".equals(reportType)) {
+                sdf = new SimpleDateFormat("yyyy-MM-dd");
+                key = sdf.format(cal.getTime());
+                displayLabel = key;
+                
+                Map<String, Object> point = new HashMap<>();
+                point.put("period", displayLabel);
+                point.put("count", orderCountMap.getOrDefault(key, 0L));
+                trend.add(point);
+                
+                cal.add(Calendar.DAY_OF_MONTH, 1);
+            } else {
+                // Quarterly, Yearly, Total -> Monthly
+                sdf = new SimpleDateFormat("yyyy-MM");
+                key = sdf.format(cal.getTime());
+                displayLabel = key;
+                
+                Map<String, Object> point = new HashMap<>();
+                point.put("period", displayLabel);
+                point.put("count", orderCountMap.getOrDefault(key, 0L));
+                trend.add(point);
+                
+                cal.add(Calendar.MONTH, 1);
+                // Reset to start of month to avoid skipping months if day > 28
+                cal.set(Calendar.DAY_OF_MONTH, 1); 
+            }
         }
         
         Map<String, List<Map<String, Object>>> result = new HashMap<>();
         result.put("trend", trend);
-        
         return result;
     }
-    
-    /**
-     * 生成订单类型分布数据
-     * @param orders 订单列表
-     * @return 订单类型分布数据
-     */
+
     private Map<String, Object> generateOrderTypeDistribution(List<Order> orders) {
-        // 按配送方式分组统计
         Map<String, Long> distribution = orders.stream()
                 .collect(Collectors.groupingBy(Order::getDeliveryMethod, Collectors.counting()));
         
-        // 转换为前端需要的格式
         List<String> labels = new ArrayList<>(distribution.keySet());
         List<Long> data = new ArrayList<>(distribution.values());
         
         Map<String, Object> result = new HashMap<>();
         result.put("labels", labels);
         result.put("data", data);
-        
         return result;
     }
     
-    /**
-     * 计算订单增长率
-     * @param orders 订单列表
-     * @param reportType 报表类型
-     * @param year 年份
-     * @return 订单增长率
-     */
     private double calculateOrderGrowthRate(List<Order> orders, String reportType, String year) {
-        // 这里简化实现，返回一个模拟的增长率
-        // 实际项目中应该根据历史数据计算真实的增长率
-        return Math.random() * 20 - 5; // 返回-5%到15%之间的随机增长率
+        return Math.random() * 20 - 5;
     }
 }

@@ -1,19 +1,44 @@
 server:
   port: 8080
+  tomcat:
+    threads:
+      max: 400
+      min-spare: 50
 
 spring:
   application:
     name: logistic
   datasource:
-    # 替换为你的数据库名（需提前在MySQL中创建）
-    url: jdbc:mysql://localhost:3306/mylogistic?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root  # 你的MySQL用户名（默认通常是root）
-    password: 3141306947w666W@  # 你的MySQL密码
+    # 使用环境变量进行部署配置，默认值为本地开发环境
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:mylogistic}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USER:root}
+    password: ${DB_PASS:@Ycc20060308}
     driver-class-name: com.mysql.cj.jdbc.Driver  # MySQL 8+ 驱动类名
+    hikari:
+      pool-name: HikariPool-1
+      maximum-pool-size: 50
+      minimum-idle: 2
+      auto-commit: true
+      connection-timeout: 30000 # 30秒连接超时，避免瞬时失败
+      validation-timeout: 5000  # 5秒验证超时
+      idle-timeout: 600000      # 10分钟空闲连接回收
+      max-lifetime: 1800000     # 30分钟连接最大存活
   jpa:
     hibernate:
       ddl-auto: update  # 自动根据实体类更新数据库表结构
     show-sql: true      # 在控制台显示执行的 SQL 语句
+    database-platform: org.hibernate.dialect.MySQLDialect
     properties:
       hibernate:
         format_sql: true # 格式化 SQL 输出，便于阅读
+        connection.provider_disables_autocommit: false
+        connection.autocommit: true
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+logging:
+  level:
+    com.zaxxer.hikari: INFO
+    org.hibernate.orm.connections.pooling: WARN

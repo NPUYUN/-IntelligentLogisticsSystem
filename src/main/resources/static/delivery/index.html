@@ -411,19 +411,7 @@
             
             // 退出登录
             $('#logoutBtn').click(function() {
-                // 调用退出登录API
-                $.ajax({
-                    url: '/api/logout',
-                    type: 'POST',
-                    success: function(response) {
-                        // 退出成功，跳转到登录页面
-                        window.location.href = '../login.html';
-                    },
-                    error: function(xhr, status, error) {
-                        // 退出失败，直接跳转到登录页面
-                        window.location.href = '../login.html';
-                    }
-                });
+                logout();
             });
             
             // 加载统计数据

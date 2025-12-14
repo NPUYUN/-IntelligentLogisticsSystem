@@ -1,6 +1,7 @@
 package com.software.logistic.filter;
 
 import com.software.logistic.utils.JwtUtil;
+import com.software.logistic.service.ActiveSessionService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,6 +21,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     @Autowired
     private JwtUtil jwtUtil;
+    
+    @Autowired
+    private ActiveSessionService activeSessionService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
@@ -36,6 +40,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 // 解析token获取用户名和角色
                 username = jwtUtil.getUsernameFromToken(token);
                 role = jwtUtil.getRoleFromToken(token);
+                Long userId = jwtUtil.getUserIdFromToken(token);
+                
+                // 如果该token不是当前用户的有效token，直接返回401
+                if (userId != null && !activeSessionService.isTokenActive(userId, token)) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"code\":401,\"message\":\"该账号已在其他地方登录\"}");
+                    return;
+                }
             } catch (Exception e) {
                 // token解析失败，忽略，继续执行过滤器链
                 filterChain.doFilter(request, response);
